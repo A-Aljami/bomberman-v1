@@ -1,0 +1,217 @@
+// Tile types as constants for performance
+export const TILE_TYPES = {
+    EMPTY: 0,
+    WALL: 1,
+    BLOCK: 2,
+    BOMB: 3,
+    EXPLOSION: 4,
+    POWERUP_BOMB: 5,
+    POWERUP_FLAME: 6,
+    POWERUP_SPEED: 7,
+    PLAYER1: 8,    // Player 1 tile
+    PLAYER2: 9     // Player 2 tile
+};
+
+// Basic 2D array map class
+export class GameMap {
+    constructor(width = 15, height = 13) {
+        this.width = width;
+        this.height = height;
+        this.tiles = [];
+        this.players = new Map(); // playerId -> {x, y, lives, powerups}
+        this.bombs = new Map(); // bombId -> {x, y, timer, owner, range}
+        
+        this.initMap();
+    }
+    
+    // Initialize the 2D array
+    initMap() {
+        // Create 2D array filled with empty tiles
+        for (let y = 0; y < this.height; y++) {
+            this.tiles[y] = [];
+            for (let x = 0; x < this.width; x++) {
+                this.tiles[y][x] = TILE_TYPES.EMPTY;
+            }
+        }
+        
+        this.generateWalls();
+        this.generateBlocks();
+    }
+    
+    // Generate permanent walls around the map
+    generateWalls() {
+        // Top and bottom walls
+        for (let x = 0; x < this.width; x++) {
+            this.tiles[0][x] = TILE_TYPES.WALL;
+            this.tiles[this.height - 1][x] = TILE_TYPES.WALL;
+        }
+        
+        // Left and right walls
+        for (let y = 0; y < this.height; y++) {
+            this.tiles[y][0] = TILE_TYPES.WALL;
+            this.tiles[y][this.width - 1] = TILE_TYPES.WALL;
+        }
+    }
+    
+    // Generate random blocks (destructible)
+    generateBlocks() {
+        for (let y = 1; y < this.height - 1; y++) {
+            for (let x = 1; x < this.width - 1; x++) {
+                // Skip corner positions where players start
+                if (this.isCornerPosition(x, y)) {
+                    continue;
+                }
+                
+                // 40% chance to place a block
+                if (Math.random() < 0.4) {
+                    this.tiles[y][x] = TILE_TYPES.BLOCK;
+                }
+            }
+        }
+    }
+    
+    // Check if position is a corner (player starting position)
+    isCornerPosition(x, y) {
+        const corners = [
+            {x: 1, y: 1},           // Top-left
+            {x: this.width - 2, y: 1}, // Top-right  
+            {x: 1, y: this.height - 2}, // Bottom-left
+            {x: this.width - 2, y: this.height - 2} // Bottom-right
+        ];
+        
+        return corners.some(corner => corner.x === x && corner.y === y);
+    }
+    
+    // Check if position is within map boundaries
+    isWithinBounds(x, y) {
+        return x >= 0 && x < this.width && y >= 0 && y < this.height;
+    }
+    
+    // Add a player to the map
+    addPlayer(playerId, x, y, nickname = `Player ${playerId}`) {
+        // Validate that the position is within bounds and walkable
+        if (!this.isWithinBounds(x, y) || !this.isWalkable(x, y)) {
+            console.warn(`Invalid spawn position for player ${playerId}: (${x}, ${y})`);
+            return null;
+        }
+        
+        const player = {
+            id: playerId,
+            x: x,
+            y: y,
+            nickname: nickname,
+            lives: 3,
+            powerups: {
+                bombs: 1,
+                flames: 1,
+                speed: 1
+            },
+            isAlive: true
+        };
+        
+        this.players.set(playerId, player);
+        
+        // Set the player tile in the array
+        const playerTile = playerId === 'player1' ? TILE_TYPES.PLAYER1 : TILE_TYPES.PLAYER2;
+        this.tiles[y][x] = playerTile;
+        
+        return player;
+    }
+    
+    // Move a player
+    movePlayer(playerId, dx, dy) {
+        const player = this.players.get(playerId);
+        if (!player || !player.isAlive) {
+            return false;
+        }
+        
+        const newX = player.x + dx;
+        const newY = player.y + dy;
+        
+        // Check if new position is within bounds and walkable
+        if (this.isWithinBounds(newX, newY) && this.isWalkable(newX, newY)) {
+            // Clear the old position in the array
+            this.tiles[player.y][player.x] = TILE_TYPES.EMPTY;
+            
+            // Update player position
+            player.x = newX;
+            player.y = newY;
+            
+            // Set the new position in the array
+            const playerTile = playerId === 'player1' ? TILE_TYPES.PLAYER1 : TILE_TYPES.PLAYER2;
+            this.tiles[newY][newX] = playerTile;
+            
+            return true;
+        }
+        return false;
+    }
+    
+    // Get player position
+    getPlayerPosition(playerId) {
+        const player = this.players.get(playerId);
+        return player ? { x: player.x, y: player.y } : null;
+    }
+    
+    // Get all players
+    getPlayers() {
+        return Array.from(this.players.values());
+    }
+    
+    // Check if a position has a player
+    hasPlayerAt(x, y) {
+        const tile = this.getTile(x, y);
+        return tile === TILE_TYPES.PLAYER1 || tile === TILE_TYPES.PLAYER2;
+    }
+    
+    // Get player at position
+    getPlayerAt(x, y) {
+        const tile = this.getTile(x, y);
+        if (tile === TILE_TYPES.PLAYER1) {
+            return this.players.get('player1');
+        } else if (tile === TILE_TYPES.PLAYER2) {
+            return this.players.get('player2');
+        }
+        return null;
+    }
+    
+    // Get tile at position
+    getTile(x, y) {
+        if (x < 0 || x >= this.width || y < 0 || y >= this.height) {
+            return TILE_TYPES.WALL; // Out of bounds = wall
+        }
+        return this.tiles[y][x];
+    }
+    
+    // Set tile at position
+    setTile(x, y, tileType) {
+        if (x < 0 || x >= this.width || y < 0 || y >= this.height) {
+            return false; // Out of bounds
+        }
+        this.tiles[y][x] = tileType;
+        return true;
+    }
+    
+    // Check if position is walkable
+    isWalkable(x, y) {
+        // First check if position is within bounds
+        if (!this.isWithinBounds(x, y)) {
+            return false;
+        }
+        
+        const tile = this.getTile(x, y);
+        return tile === TILE_TYPES.EMPTY || tile === TILE_TYPES.POWERUP_BOMB || 
+               tile === TILE_TYPES.POWERUP_FLAME || tile === TILE_TYPES.POWERUP_SPEED;
+    }
+    
+    // Get map as string for debugging
+    toString() {
+        let result = '';
+        for (let y = 0; y < this.height; y++) {
+            for (let x = 0; x < this.width; x++) {
+                result += this.tiles[y][x];
+            }
+            result += '\n';
+        }
+        return result;
+    }
+} 
