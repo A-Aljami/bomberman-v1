@@ -57,8 +57,9 @@ export class GameMap {
     generateBlocks() {
         for (let y = 1; y < this.height - 1; y++) {
             for (let x = 1; x < this.width - 1; x++) {
-                // Skip corner positions where players start
-                if (this.isCornerPosition(x, y)) {
+                // Skip corner blocks where players start
+                //we skip them so the player has space to destroy blocks if there is no path
+                if (this.isCornerPosition(x, y) || this.isCornerBlock(x, y)) {
                     continue;
                 }
                 
@@ -80,6 +81,53 @@ export class GameMap {
         ];
         
         return corners.some(corner => corner.x === x && corner.y === y);
+    }
+    // Check if position is in the corner area (player starting area)
+    isInCornerArea(x, y) {
+        // Top-left corner area (2x2 area around spawn point)
+        if (x <= 2 && y <= 2) {
+            return true;
+        }
+        
+        // Top-right corner area (2x2 area around spawn point)
+        if (x >= this.width - 3 && y <= 2) {
+            return true;
+        }
+        
+        // Bottom-left corner area (2x2 area around spawn point)
+        if (x <= 2 && y >= this.height - 3) {
+            return true;
+        }
+        
+        // Bottom-right corner area (2x2 area around spawn point)
+        if (x >= this.width - 3 && y >= this.height - 3) {
+            return true;
+        }
+        
+        return false;
+    }
+    
+    isCornerBlock(x,y){
+        const cornerBlocks = [
+            {x: 2, y: 1}, 
+            {x: 2, y: 2}, //blocks on the top left
+            {x: 1, y: 2},
+            
+            {x: 12, y: 1},
+            {x: 12, y: 2}, //blocks on the top right
+            {x: 13, y: 2},
+
+
+            {x: 1, y: 10},
+            {x: 2, y: 10}, //blocks on the bottom left
+            {x: 2, y: 11},
+
+            {x: 13, y: 10},
+            {x: 12, y: 10}, //blocks on the bottom right
+            {x: 12, y: 11}
+        ];
+        
+        return cornerBlocks.some(block => block.x === x && block.y === y);
     }
     
     // Check if position is within map boundaries
