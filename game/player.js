@@ -27,7 +27,7 @@ export class Player {
     }
     
     // Place a bomb
-    placeBomb(gameMap) {
+    placeBomb(gameMap, TILE_TYPES) {
         if (this.powerups.bombs > 0) {
             const bombId = `bomb_${this.id}_${Date.now()}`;
             const bomb = {
@@ -40,7 +40,7 @@ export class Player {
             };
             
             gameMap.bombs.set(bombId, bomb);
-            gameMap.setTile(this.x, this.y, gameMap.TILE_TYPES.BOMB);
+            gameMap.setTile(this.x, this.y, TILE_TYPES.BOMB);
             return bombId;
         }
         return null;

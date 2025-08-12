@@ -142,7 +142,7 @@ export class BombermanGame {
     placeBomb(playerId) {
         const player = this.players.get(playerId);
         if (player && player.isAlive && this.gameState === 'playing') {
-            return player.placeBomb(this.map);
+            return player.placeBomb(this.map, TILE_TYPES);
         }
         return null;
     }

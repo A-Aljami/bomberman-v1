@@ -1,324 +1,546 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Bomberman - Game</title>
     <style>
-        body {
-            margin: 0;
-            padding: 0;
-            font-family: Arial, sans-serif;
-            background-color: #34495e;
-            color: white;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            min-height: 100vh;
-        }
-        
-        .game-container {
-            text-align: center;
-            padding: 2rem;
-        }
-        
-        .map-container {
-            display: inline-block;
-            background: #2c3e50;
-            padding: 10px;
-            border-radius: 5px;
-            margin: 20px 0;
-            position: relative;
-        }
-        
-        .map-row {
-            display: flex;
-            justify-content: center;
-        }
-        
-        .map-tile {
-            width: 65px;
-            height: 65px;
-            border: 1px solid #34495e;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 12px;
-            font-weight: bold;
-            position: relative;
-        }
-        
-        .tile-empty { background-color: #95a5a6; }
-        .tile-wall { background-color: #7f8c8d; }
-        .tile-block { background-color: #e67e22; }
-        .tile-bomb { background-color: #e74c3c; }
-        .tile-explosion { background-color: #f39c12; }
-        .tile-powerup-bomb { background-color: #9b59b6; }
-        .tile-powerup-flame { background-color: #e67e22; }
-        .tile-powerup-speed { background-color: #3498db; }
-        .tile-player1 { 
-            background-image: url('./game/players/player1.webp');
-            background-size: cover;
-            background-position: center;
-            color: white;
-            font-weight: bold;
-            text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
-        }
-        .tile-player2 { 
-            background-image: url('./game/players/player2.jpg');
-            background-size: cover;
-            background-position: center;
-            color: white;
-            font-weight: bold;
-            text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
-        }
-        
-        .controls {
-            margin: 20px 0;
-            padding: 20px;
-            background: #2c3e50;
-            border-radius: 5px;
-        }
-        
-        .control-group {
-            margin: 10px 0;
-        }
-        
-        .control-group label {
-            display: block;
-            margin-bottom: 5px;
-            font-weight: bold;
-        }
-        
-        .control-buttons {
-            display: flex;
-            gap: 10px;
-            justify-content: center;
-            flex-wrap: wrap;
-        }
-        
-        .control-button {
-            background-color: #3498db;
-            color: white;
-            border: none;
-            padding: 8px 12px;
-            font-size: 14px;
-            cursor: pointer;
-            border-radius: 3px;
-            transition: background-color 0.3s;
-        }
-        
-        .control-button:hover {
-            background-color: #2980b9;
-        }
-        
-        .control-button:active {
-            transform: scale(0.95);
-        }
-        
-        .back-button {
-            background-color: #3498db;
-            color: white;
-            border: none;
-            padding: 0.5rem 1rem;
-            font-size: 1rem;
-            cursor: pointer;
-            border-radius: 3px;
-            transition: background-color 0.3s;
-            margin-top: 20px;
-        }
-        
-        .back-button:hover {
-            background-color: #2980b9;
-        }
-        
-        .debug-info {
-            margin-top: 20px;
-            font-size: 14px;
-            color: #bdc3c7;
-        }
-        
-        .player-info {
-            display: flex;
-            gap: 20px;
-            justify-content: center;
-            margin: 10px 0;
-        }
-        
-        .player-card {
-            background: #2c3e50;
-            padding: 10px;
-            border-radius: 5px;
-            border: 2px solid #3498db;
-        }
+      body {
+        margin: 0;
+        padding: 0;
+        font-family: Arial, sans-serif;
+        background-color: #34495e;
+        color: white;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-height: 100vh;
+      }
+
+      .game-container {
+        text-align: center;
+        padding: 2rem;
+      }
+
+      .map-container {
+        display: inline-block;
+        background: #2c3e50;
+        padding: 10px;
+        border-radius: 5px;
+        margin: 20px 0;
+        position: relative;
+      }
+
+      .map-row {
+        display: flex;
+        justify-content: center;
+      }
+
+      .map-tile {
+        width: 65px;
+        height: 65px;
+        border: 1px solid #34495e;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        font-weight: bold;
+        position: relative;
+      }
+
+      .tile-empty {
+        background-color: #95a5a6;
+      }
+      .tile-wall {
+        background-color: #7f8c8d;
+      }
+      .tile-block {
+        background-color: #e67e22;
+      }
+      .tile-bomb {
+        background-image: url("./game/assets/bomb.webp");
+        background-size: cover;
+        background-position: center;
+        background-color: #e74c3c;
+        animation: bomb-pulse 1s infinite;
+        font-size: 20px;
+        z-index: 100;
+        position: relative;
+        border: 2px solid #c0392b;
+        min-width: 65px;
+        min-height: 65px;
+        overflow: visible;
+      }
+      
+      @keyframes bomb-pulse {
+        0% { transform: scale(1); }
+        50% { transform: scale(1.1); }
+        100% { transform: scale(1); }
+      }
+      
+      .tile-explosion {
+        background-color: #f39c12;
+      }
+      .tile-powerup-bomb {
+        background-color: #9b59b6;
+      }
+      .tile-powerup-flame {
+        background-color: #e67e22;
+      }
+      .tile-powerup-speed {
+        background-color: #3498db;
+      }
+      .tile-player1 {
+        background-image: url("./game/players/player1.webp");
+        background-size: cover;
+        background-position: center;
+        color: white;
+        font-weight: bold;
+        text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
+      }
+      .tile-player2 {
+        background-image: url("./game/players/player2.jpg");
+        background-size: cover;
+        background-position: center;
+        color: white;
+        font-weight: bold;
+        text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
+      }
+
+      .controls {
+        margin: 20px 0;
+        padding: 20px;
+        background: #2c3e50;
+        border-radius: 5px;
+      }
+
+      .control-group {
+        margin: 10px 0;
+      }
+
+      .control-group label {
+        display: block;
+        margin-bottom: 5px;
+        font-weight: bold;
+      }
+
+      .control-buttons {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+        flex-wrap: wrap;
+      }
+
+      .control-button {
+        background-color: #3498db;
+        color: white;
+        border: none;
+        padding: 8px 12px;
+        font-size: 14px;
+        cursor: pointer;
+        border-radius: 3px;
+        transition: background-color 0.3s;
+      }
+
+      .control-button:hover {
+        background-color: #2980b9;
+      }
+
+      .control-button:active {
+        transform: scale(0.95);
+      }
+
+      .back-button {
+        background-color: #3498db;
+        color: white;
+        border: none;
+        padding: 0.5rem 1rem;
+        font-size: 1rem;
+        cursor: pointer;
+        border-radius: 3px;
+        transition: background-color 0.3s;
+        margin-top: 20px;
+      }
+
+      .back-button:hover {
+        background-color: #2980b9;
+      }
+
+      .debug-info {
+        margin-top: 20px;
+        font-size: 14px;
+        color: #bdc3c7;
+      }
+
+      .player-info {
+        display: flex;
+        gap: 20px;
+        justify-content: center;
+        margin: 10px 0;
+      }
+
+      .player-card {
+        background: #2c3e50;
+        padding: 10px;
+        border-radius: 5px;
+        border: 2px solid #3498db;
+      }
+      .bomb-button {
+        background-color: #e74c3c !important;
+        color: white;
+        font-weight: bold;
+      }
     </style>
-</head>
-<body>
+  </head>
+  <body>
     <div id="app"></div>
-    
+
     <script type="module">
-        import { createElement, render } from './framework/index.js';
-        import { GameMap, TILE_TYPES } from './game/index.js';
+      import { createElement, render } from "./framework/index.js";
+      import { BombermanGame, TILE_TYPES, Player } from "./game/index.js";
+
+      function goBack() {
+        window.location.href = "/";
+      }
+
+      // Create game instance (not just map)
+      const game = new BombermanGame();
+      const gameMap = game.map; // Access the map from the game instance
+
+      // Start the game so bombs can be placed
+      game.startGame();
+
+      // Set up a continuous game loop for bomb updates
+      function gameLoop() {
+        // Update bombs and explosions
+        game.update(16); // Update every ~16ms (60 FPS)
         
-        function goBack() {
-            window.location.href = '/';
+        // Update the display if there are any bombs
+        if (gameMap.bombs.size > 0) {
+          console.log(`Game loop: ${gameMap.bombs.size} bombs active`);
+          updateGame();
         }
         
-        // Create map instance
-        const gameMap = new GameMap(15, 13);
+        // Continue the loop
+        requestAnimationFrame(gameLoop);
+      }
+      
+      // Start the game loop
+      gameLoop();
+
+      // Add players to the map in opposite corners (within map boundaries)
+      gameMap.addPlayer("player1", 1, 1, "Player 1"); // Top-left corner
+      gameMap.addPlayer("player2", 13, 11, "Player 2"); // Bottom-right corner
+
+      // Also add players to the game's player collection for bomb placement
+      const player1 = new Player("player1", 1, 1, "Player 1");
+      const player2 = new Player("player2", 13, 11, "Player 2");
+      game.players.set("player1", player1);
+      game.players.set("player2", player2);
+
+      // Function to get tile class based on tile type
+      function getTileClass(tileType) {
+        switch (tileType) {
+          case TILE_TYPES.EMPTY:
+            return "tile-empty";
+          case TILE_TYPES.WALL:
+            return "tile-wall";
+          case TILE_TYPES.BLOCK:
+            return "tile-block";
+          case TILE_TYPES.BOMB:
+            return "tile-bomb";
+          case TILE_TYPES.EXPLOSION:
+            return "tile-explosion";
+          case TILE_TYPES.POWERUP_BOMB:
+            return "tile-powerup-bomb";
+          case TILE_TYPES.POWERUP_FLAME:
+            return "tile-powerup-flame";
+          case TILE_TYPES.POWERUP_SPEED:
+            return "tile-powerup-speed";
+          case TILE_TYPES.PLAYER1:
+            return "tile-player1";
+          case TILE_TYPES.PLAYER2:
+            return "tile-player2";
+          default:
+            return "tile-empty";
+        }
+      }
+
+      // Function to get tile symbol
+      function getTileSymbol(tileType) {
+        switch (tileType) {
+          case TILE_TYPES.EMPTY:
+            return "";
+          case TILE_TYPES.WALL:
+            return "W";
+          case TILE_TYPES.BLOCK:
+            return "B";
+          case TILE_TYPES.BOMB:
+            return "💣";
+          case TILE_TYPES.EXPLOSION:
+            return "💥";
+          case TILE_TYPES.POWERUP_BOMB:
+            return "💣+";
+          case TILE_TYPES.POWERUP_FLAME:
+            return "🔥+";
+          case TILE_TYPES.POWERUP_SPEED:
+            return "⚡+";
+          case TILE_TYPES.PLAYER1:
+            return "P1"; // Fallback text if image fails to load
+          case TILE_TYPES.PLAYER2:
+            return "P1"; // Fallback text if image fails to load
+          default:
+            return "";
+        }
+      }
+
+      // Function to move player
+      function movePlayer(playerId, dx, dy) {
+        if (gameMap.movePlayer(playerId, dx, dy)) {
+          // Also update the player position in the game.players collection
+          const gamePlayer = game.players.get(playerId);
+          if (gamePlayer) {
+            gamePlayer.x += dx;
+            gamePlayer.y += dy;
+          }
+          updateGame();
+        }
+      }
+
+      // Function to update the game display
+      function updateGame() {
+        render(createGameApp(), document.getElementById("app"));
+      }
+
+      // Create player controls
+      function createPlayerControls(playerId, playerName) {
+        return createElement("div", { className: "control-group" }, [
+          createElement("label", {}, `${playerName} Controls:`),
+          createElement("div", { className: "control-buttons" }, [
+            createElement(
+              "button",
+              {
+                className: "control-button",
+                onclick: () => movePlayer(playerId, 0, -1),
+              },
+              "↑"
+            ),
+            createElement(
+              "button",
+              {
+                className: "control-button",
+                onclick: () => movePlayer(playerId, -1, 0),
+              },
+              "←"
+            ),
+            createElement(
+              "button",
+              {
+                className: "control-button",
+                onclick: () => movePlayer(playerId, 1, 0),
+              },
+              "→"
+            ),
+            createElement(
+              "button",
+              {
+                className: "control-button",
+                onclick: () => movePlayer(playerId, 0, 1),
+              },
+              "↓"
+            ),
+            createElement(
+              "button",
+              {
+                className: "control-button bomb-button",
+                onclick: () => {
+                  if (game.placeBomb(playerId)) {
+                    updateGame();
+                  }
+                },
+              },
+              "💣"
+            ),
+          ]),
+        ]);
+      }
+
+      // Create player info cards
+      function createPlayerInfo() {
+        const players = gameMap.getPlayers();
+        return createElement(
+          "div",
+          { className: "player-info" },
+          players.map((player) =>
+            createElement("div", { className: "player-card" }, [
+              createElement("h3", {}, player.nickname),
+              createElement("p", {}, `Position: ${player.x}, ${player.y}`),
+              createElement("p", {}, `Lives: ${player.lives}`),
+              createElement("p", {}, `Bombs: ${player.powerups.bombs}`),
+              createElement("p", {}, `Flames: ${player.powerups.flames}`),
+              createElement("p", {}, `Speed: ${player.powerups.speed}`),
+            ])
+          )
+        );
+      }
+
+      // Create map with players as tiles
+      function createMapWithPlayers() {
+        console.log("Rendering map...");
+        console.log("Bombs collection:", gameMap.bombs);
+        console.log("Bombs size:", gameMap.bombs.size);
         
-        // Add players to the map in opposite corners (within map boundaries)
-        gameMap.addPlayer('player1', 1, 1, 'Player 1');      // Top-left corner
-        gameMap.addPlayer('player2', 13, 11, 'Player 2');    // Bottom-right corner
-        
-        // Function to get tile class based on tile type
-        function getTileClass(tileType) {
-            switch(tileType) {
-                case TILE_TYPES.EMPTY: return 'tile-empty';
-                case TILE_TYPES.WALL: return 'tile-wall';
-                case TILE_TYPES.BLOCK: return 'tile-block';
-                case TILE_TYPES.BOMB: return 'tile-bomb';
-                case TILE_TYPES.EXPLOSION: return 'tile-explosion';
-                case TILE_TYPES.POWERUP_BOMB: return 'tile-powerup-bomb';
-                case TILE_TYPES.POWERUP_FLAME: return 'tile-powerup-flame';
-                case TILE_TYPES.POWERUP_SPEED: return 'tile-powerup-speed';
-                case TILE_TYPES.PLAYER1: return 'tile-player1';
-                case TILE_TYPES.PLAYER2: return 'tile-player2';
-                default: return 'tile-empty';
+        const mapRows = gameMap.tiles.map((row, y) => {
+          const tiles = row.map((tile, x) => {
+            // Check if there's a bomb at this position (either by tile type or bombs collection)
+            const bombAtPosition = tile === TILE_TYPES.BOMB || 
+              Array.from(gameMap.bombs.values()).find(
+                bomb => bomb.x === x && bomb.y === y
+              );
+            
+            if (bombAtPosition) {
+              console.log(`Bomb found at ${x},${y}:`, bombAtPosition);
+              console.log(`Tile type at ${x},${y}:`, tile);
+              console.log(`TILE_TYPES.BOMB:`, TILE_TYPES.BOMB);
+              console.log(`Is tile === TILE_TYPES.BOMB?`, tile === TILE_TYPES.BOMB);
             }
-        }
-        
-        // Function to get tile symbol
-        function getTileSymbol(tileType) {
-            switch(tileType) {
-                case TILE_TYPES.EMPTY: return '';
-                case TILE_TYPES.WALL: return 'W';
-                case TILE_TYPES.BLOCK: return 'B';
-                case TILE_TYPES.BOMB: return '💣';
-                case TILE_TYPES.EXPLOSION: return '💥';
-                case TILE_TYPES.POWERUP_BOMB: return '💣+';
-                case TILE_TYPES.POWERUP_FLAME: return '🔥+';
-                case TILE_TYPES.POWERUP_SPEED: return '⚡+';
-                case TILE_TYPES.PLAYER1: return 'P1';  // Fallback text if image fails to load
-                case TILE_TYPES.PLAYER2: return 'P1';  // Fallback text if image fails to load
-                default: return '';
-            }
-        }
-        
-        // Function to move player
-        function movePlayer(playerId, dx, dy) {
-            if (gameMap.movePlayer(playerId, dx, dy)) {
-                updateGame();
-            }
-        }
-        
-        // Function to update the game display
-        function updateGame() {
-            render(createGameApp(), document.getElementById('app'));
-        }
-        
-        // Create player controls
-        function createPlayerControls(playerId, playerName) {
-            return createElement('div', { className: 'control-group' }, [
-                createElement('label', {}, `${playerName} Controls:`),
-                createElement('div', { className: 'control-buttons' }, [
-                    createElement('button', { 
-                        className: 'control-button',
-                        onclick: () => movePlayer(playerId, 0, -1)
-                    }, '↑'),
-                    createElement('button', { 
-                        className: 'control-button',
-                        onclick: () => movePlayer(playerId, -1, 0)
-                    }, '←'),
-                    createElement('button', { 
-                        className: 'control-button',
-                        onclick: () => movePlayer(playerId, 1, 0)
-                    }, '→'),
-                    createElement('button', { 
-                        className: 'control-button',
-                        onclick: () => movePlayer(playerId, 0, 1)
-                    }, '↓')
-                ])
-            ]);
-        }
-        
-        // Create player info cards
-        function createPlayerInfo() {
-            const players = gameMap.getPlayers();
-            return createElement('div', { className: 'player-info' }, 
-                players.map(player => 
-                    createElement('div', { className: 'player-card' }, [
-                        createElement('h3', {}, player.nickname),
-                        createElement('p', {}, `Position: ${player.x}, ${player.y}`),
-                        createElement('p', {}, `Lives: ${player.lives}`),
-                        createElement('p', {}, `Bombs: ${player.powerups.bombs}`),
-                        createElement('p', {}, `Flames: ${player.powerups.flames}`),
-                        createElement('p', {}, `Speed: ${player.powerups.speed}`)
-                    ])
-                )
+            
+            // Check if there's a player at this position
+            const playerAtPosition = Array.from(gameMap.players.values()).find(
+              player => player.x === x && player.y === y && player.isAlive
             );
-        }
-        
-        // Create map with players as tiles
-        function createMapWithPlayers() {
-            const mapRows = gameMap.tiles.map((row, y) => {
-                const tiles = row.map((tile, x) => {
-                    const tileElement = createElement('div', { 
-                        className: `map-tile ${getTileClass(tile)}`,
-                        title: `Position: ${x},${y} | Type: ${tile}`
-                    }, getTileSymbol(tile));
-                    
-                    return tileElement;
-                });
-                return createElement('div', { className: 'map-row' }, tiles);
-            });
             
-            return createElement('div', { className: 'map-container' }, mapRows);
-        }
-        
-        // Create the main game app
-        function createGameApp() {
-            return createElement('div', { className: 'game-container' }, [
-                createElement('h1', {}, 'Bomberman Game'),
-                createMapWithPlayers(),
-                createElement('div', { className: 'controls' }, [
-                    createPlayerControls('player1', 'Player 1'),
-                    createPlayerControls('player2', 'Player 2')
-                ]),
-                createPlayerInfo(),
-                createElement('div', { className: 'debug-info' }, [
-                    createElement('p', {}, `Map Size: ${gameMap.width} x ${gameMap.height}`),
-                    createElement('p', {}, `Total Tiles: ${gameMap.width * gameMap.height}`),
-                    createElement('p', {}, `Empty Tiles: ${gameMap.tiles.flat().filter(t => t === TILE_TYPES.EMPTY).length}`),
-                    createElement('p', {}, `Wall Tiles: ${gameMap.tiles.flat().filter(t => t === TILE_TYPES.WALL).length}`),
-                    createElement('p', {}, `Block Tiles: ${gameMap.tiles.flat().filter(t => t === TILE_TYPES.BLOCK).length}`)
-                ]),
-                createElement('button', { 
-                    className: 'back-button',
-                    onclick: goBack
-                }, 'Back to Menu')
-            ]);
-        }
-        
-        // Initialize the game
-        render(createGameApp(), document.getElementById('app'));
-        
-        // Add keyboard controls
-        document.addEventListener('keydown', (event) => {
-            const key = event.key.toLowerCase();
+            // Determine what to display (bomb takes priority, then player, then base tile)
+            let displayClass = getTileClass(tile);
+            let displaySymbol = getTileSymbol(tile);
             
-            // Player 1 controls (WASD)
-            if (key === 'w') movePlayer('player1', 0, -1);
-            if (key === 'a') movePlayer('player1', -1, 0);
-            if (key === 's') movePlayer('player1', 0, 1);
-            if (key === 'd') movePlayer('player1', 1, 0);
+            if (bombAtPosition) {
+              displayClass = 'tile-bomb';
+              displaySymbol = ''; // No symbol needed when using image
+              console.log(`Setting bomb display - Class: ${displayClass}, Symbol: "${displaySymbol}"`);
+            } else if (playerAtPosition) {
+              displayClass = `tile-${playerAtPosition.id}`;
+              displaySymbol = getTileSymbol(tile); // Keep base tile symbol for background
+            }
             
-            // Player 2 controls (Arrow keys)
-            if (key === 'arrowup') movePlayer('player2', 0, -1);
-            if (key === 'arrowleft') movePlayer('player2', -1, 0);
-            if (key === 'arrowdown') movePlayer('player2', 0, 1);
-            if (key === 'arrowright') movePlayer('player2', 1, 0);
+            const tileElement = createElement(
+              "div",
+              {
+                className: `map-tile ${displayClass}`,
+                title: `Position: ${x},${y} | Type: ${tile}`,
+              },
+              displaySymbol
+            );
+
+            return tileElement;
+          });
+          return createElement("div", { className: "map-row" }, tiles);
         });
+
+        return createElement("div", { className: "map-container" }, mapRows);
+      }
+
+      // Create the main game app
+      function createGameApp() {
+        return createElement("div", { className: "game-container" }, [
+          createElement("h1", {}, "Bomberman Game"),
+          createMapWithPlayers(),
+          createElement("div", { className: "controls" }, [
+            createPlayerControls("player1", "Player 1"),
+            createPlayerControls("player2", "Player 2"),
+          ]),
+          createPlayerInfo(),
+          createElement("div", { className: "debug-info" }, [
+            createElement(
+              "p",
+              {},
+              `Map Size: ${gameMap.width} x ${gameMap.height}`
+            ),
+            createElement(
+              "p",
+              {},
+              `Total Tiles: ${gameMap.width * gameMap.height}`
+            ),
+            createElement(
+              "p",
+              {},
+              `Empty Tiles: ${
+                gameMap.tiles.flat().filter((t) => t === TILE_TYPES.EMPTY)
+                  .length
+              }`
+            ),
+            createElement(
+              "p",
+              {},
+              `Wall Tiles: ${
+                gameMap.tiles.flat().filter((t) => t === TILE_TYPES.WALL).length
+              }`
+            ),
+            createElement(
+              "p",
+              {},
+              `Block Tiles: ${
+                gameMap.tiles.flat().filter((t) => t === TILE_TYPES.BLOCK)
+                  .length
+              }`
+            ),
+          ]),
+          createElement(
+            "button",
+            {
+              className: "back-button",
+              onclick: goBack,
+            },
+            "Back to Menu"
+          ),
+        ]);
+      }
+
+      // Initialize the game
+      render(createGameApp(), document.getElementById("app"));
+
+      // Add keyboard controls
+      document.addEventListener("keydown", (event) => {
+        const key = event.key.toLowerCase();
+
+        // Player 1 controls (WASD)
+        if (key === "w") movePlayer("player1", 0, -1);
+        if (key === "a") movePlayer("player1", -1, 0);
+        if (key === "s") movePlayer("player1", 0, 1);
+        if (key === "d") movePlayer("player1", 1, 0);
+        if (key === " ") {
+          event.preventDefault(); // Prevent page scrolling
+          console.log("Placing bomb for player1...");
+          console.log("Game state:", game.gameState);
+          console.log("Players in game:", game.players);
+          console.log("Player1 exists:", game.players.get("player1"));
+          console.log("Player1 is alive:", game.players.get("player1")?.isAlive);
+          console.log("Player1 current position:", game.players.get("player1")?.x, game.players.get("player1")?.y);
+          const bombId = game.placeBomb("player1");
+          console.log("Bomb placed:", bombId);
+          console.log("Bombs collection:", gameMap.bombs);
+          if (bombId) {
+            updateGame();
+          }
+        }
+
+        // Player 2 controls (Arrow keys)
+        if (key === "arrowup") movePlayer("player2", 0, -1);
+        if (key === "arrowleft") movePlayer("player2", -1, 0);
+        if (key === "arrowdown") movePlayer("player2", 0, 1);
+        if (key === "arrowright") movePlayer("player2", 1, 0);
+        if (key === "enter") {
+          event.preventDefault(); // Prevent form submission
+          console.log("Placing bomb for player2...");
+          console.log("Player2 current position:", game.players.get("player2")?.x, game.players.get("player2")?.y);
+          const bombId = game.placeBomb("player2");
+          console.log("Bomb placed:", bombId);
+          console.log("Bombs collection:", gameMap.bombs);
+          if (bombId) {
+            updateGame();
+          }
+        }
+      });
     </script>
-</body>
-</html> 
+  </body>
+</html>
