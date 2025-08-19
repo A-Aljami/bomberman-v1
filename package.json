@@ -1,0 +1,17 @@
+{
+  "name": "bomberman-dom",
+  "version": "1.0.0",
+  "description": "A Bomberman game with lobby system",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.14.2"
+  },
+  "keywords": ["bomberman", "game", "multiplayer", "lobby"],
+  "author": "",
+  "license": "MIT"
+}

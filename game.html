@@ -17,9 +17,9 @@
         window.location.href = "/";
       }
 
-      // Create game instance (not just map)
-      const game = new BombermanGame();
-      const gameMap = game.map; // Access the map from the game instance
+             // Create game instance (not just map)
+       const game = new BombermanGame();
+       let gameMap = game.map; // Access the map from the game instance
 
       // Start the game so bombs can be placed
       game.startGame();
@@ -42,15 +42,175 @@
       // Start the game loop
       gameLoop();
 
-      // Add players to the map in opposite corners (within map boundaries)
-      gameMap.addPlayer("player1", 1, 1, "Player 1"); // Top-left corner
-      gameMap.addPlayer("player2", 13, 11, "Player 2"); // Bottom-right corner
-
-      // Also add players to the game's player collection for bomb placement
-      const player1 = new Player("player1", 1, 1, "Player 1");
-      const player2 = new Player("player2", 13, 11, "Player 2");
-      game.players.set("player1", player1);
-      game.players.set("player2", player2);
+      // Check if we have lobby information
+      const lobbyInfo = localStorage.getItem('bomberman_lobby');
+      let players = [];
+      let currentPlayerId = null;
+      let lobbyId = null;
+      let ws = null;
+      
+      if (lobbyInfo) {
+        try {
+          const lobby = JSON.parse(lobbyInfo);
+          players = lobby.players || [];
+          currentPlayerId = lobby.playerId;
+          lobbyId = lobby.lobbyId;
+          console.log('Lobby info loaded:', lobby);
+          
+          // Connect to WebSocket for real-time game updates
+          connectGameWebSocket();
+        } catch (e) {
+          console.error('Error parsing lobby info:', e);
+        }
+      }
+      
+      function connectGameWebSocket() {
+        ws = new WebSocket(`ws://${window.location.host}/ws`);
+        
+        ws.onopen = () => {
+          console.log('Game WebSocket connected');
+        };
+        
+        ws.onmessage = (event) => {
+          const data = JSON.parse(event.data);
+          handleGameWebSocketMessage(data);
+        };
+        
+        ws.onclose = () => {
+          console.log('Game WebSocket disconnected');
+          setTimeout(() => connectGameWebSocket(), 1000);
+        };
+      }
+      
+      function handleGameWebSocketMessage(data) {
+        console.log('Game WebSocket message received:', data);
+        switch (data.type) {
+          case 'player_moved':
+            // Update other player's position
+            if (data.playerId !== currentPlayerId) {
+              const player = game.players.get(data.playerId);
+              if (player) {
+                console.log(`Updating player ${data.playerId} position to ${data.x}, ${data.y}`);
+                player.x = data.x;
+                player.y = data.y;
+                updateGame();
+              }
+            }
+            break;
+          case 'bomb_placed':
+            // Add bomb from other player
+            if (data.bomb.playerId !== currentPlayerId) {
+              console.log(`Adding bomb from player ${data.bomb.playerId} at ${data.bomb.x}, ${data.bomb.y}`);
+              game.placeBomb(data.bomb.playerId, data.bomb.x, data.bomb.y);
+              updateGame();
+            }
+            break;
+                   case 'game_state_update':
+           // Sync entire game state
+           console.log('Syncing game state:', data.gameState);
+           syncGameState(data.gameState);
+           break;
+         case 'game_start':
+           // Game is starting, load the shared map
+           console.log('Game starting with shared map:', data.gameState);
+           if (data.gameState && data.gameState.map) {
+             loadServerMap(data.gameState.map);
+           }
+           break;
+        }
+      }
+      
+             function syncGameState(gameState) {
+         // Update player positions
+         gameState.players.forEach(serverPlayer => {
+           const gamePlayer = game.players.get(serverPlayer.id);
+           if (gamePlayer && serverPlayer.id !== currentPlayerId) {
+             gamePlayer.x = serverPlayer.x;
+             gamePlayer.y = serverPlayer.y;
+           }
+         });
+         
+         // Update bombs
+         gameState.bombs.forEach(serverBomb => {
+           // Handle bomb synchronization
+         });
+         
+         // Update map if provided
+         if (gameState.map) {
+           loadServerMap(gameState.map);
+         }
+         
+         updateGame();
+       }
+       
+       function loadServerMap(serverMap) {
+         // Replace the local map with the server's map
+         gameMap.tiles = serverMap;
+         gameMap.width = serverMap[0].length;
+         gameMap.height = serverMap.length;
+         
+         console.log('Loaded server map:', serverMap);
+         console.log('Map dimensions:', gameMap.width, 'x', gameMap.height);
+       }
+      
+      // Add players from lobby or use defaults
+      if (players.length > 0) {
+        // Position players in corners based on lobby order
+        players.forEach((player, index) => {
+          let x, y;
+          switch (index) {
+            case 0: // First player - top-left
+              x = 1; y = 1;
+              break;
+            case 1: // Second player - top-right
+              x = 13; y = 1;
+              break;
+            case 2: // Third player - bottom-left
+              x = 1; y = 11;
+              break;
+            case 3: // Fourth player - bottom-right
+              x = 13; y = 11;
+              break;
+            default:
+              x = 1; y = 1;
+          }
+          
+          gameMap.addPlayer(player.id, x, y, player.name);
+          const gamePlayer = new Player(player.id, x, y, player.name);
+          game.players.set(player.id, gamePlayer);
+        });
+        
+                 // Send initial player positions to server and request current game state
+         setTimeout(() => {
+           if (ws && lobbyId) {
+             const currentPlayer = game.players.get(currentPlayerId);
+             if (currentPlayer) {
+               ws.send(JSON.stringify({
+                 type: 'player_move',
+                 playerId: currentPlayerId,
+                 lobbyId: lobbyId,
+                 x: currentPlayer.x,
+                 y: currentPlayer.y
+               }));
+               
+               // Request current game state to sync map
+               ws.send(JSON.stringify({
+                 type: 'request_game_state',
+                 lobbyId: lobbyId
+               }));
+             }
+           }
+         }, 1000);
+      } else {
+        // Fallback to default players if no lobby info
+        gameMap.addPlayer("player1", 1, 1, "Player 1");
+        gameMap.addPlayer("player2", 13, 11, "Player 2");
+        
+        const player1 = new Player("player1", 1, 1, "Player 1");
+        const player2 = new Player("player2", 13, 11, "Player 2");
+        game.players.set("player1", player1);
+        game.players.set("player2", player2);
+      }
 
       // Function to get tile class based on tile type
       function getTileClass(tileType) {
@@ -116,6 +276,19 @@
           if (gamePlayer) {
             gamePlayer.x += dx;
             gamePlayer.y += dy;
+            
+            // Send move update to server if this is the current player
+            if (ws && playerId === currentPlayerId && lobbyId) {
+              const moveData = {
+                type: 'player_move',
+                playerId: playerId,
+                lobbyId: lobbyId,
+                x: gamePlayer.x,
+                y: gamePlayer.y
+              };
+              console.log('Sending move update to server:', moveData);
+              ws.send(JSON.stringify(moveData));
+            }
           }
           updateGame();
         }
@@ -260,8 +433,9 @@
           createElement("h1", {}, "Bomberman Game"),
           createMapWithPlayers(),
           createElement("div", { className: "controls" }, [
-            createPlayerControls("player1", "Player 1"),
-            createPlayerControls("player2", "Player 2"),
+            ...Array.from(game.players.values()).map(player => 
+              createPlayerControls(player.id, player.nickname || player.name || player.id)
+            )
           ]),
           createPlayerInfo(),
           createElement("div", { className: "debug-info" }, [
@@ -316,44 +490,56 @@
       // Add keyboard controls
       document.addEventListener("keydown", (event) => {
         const key = event.key.toLowerCase();
+        
+        // Get current player info from lobby
+        const lobbyInfo = localStorage.getItem('bomberman_lobby');
+        let currentPlayerId = null;
+        
+        if (lobbyInfo) {
+          try {
+            const lobby = JSON.parse(lobbyInfo);
+            currentPlayerId = lobby.playerId;
+          } catch (e) {
+            console.error('Error parsing lobby info:', e);
+          }
+        }
+        
+        // If no lobby info, use default player1
+        if (!currentPlayerId) {
+          currentPlayerId = "player1";
+        }
 
-        // Player 1 controls (WASD)
-        if (key === "w") movePlayer("player1", 0, -1);
-        if (key === "a") movePlayer("player1", -1, 0);
-        if (key === "s") movePlayer("player1", 0, 1);
-        if (key === "d") movePlayer("player1", 1, 0);
+        // Current player controls (WASD only)
+        if (key === "w") movePlayer(currentPlayerId, 0, -1);
+        if (key === "a") movePlayer(currentPlayerId, -1, 0);
+        if (key === "s") movePlayer(currentPlayerId, 0, 1);
+        if (key === "d") movePlayer(currentPlayerId, 1, 0);
         if (key === " ") {
           event.preventDefault(); // Prevent page scrolling
-          console.log("Placing bomb for player1...");
-          console.log("Game state:", game.gameState);
-          console.log("Players in game:", game.players);
-          console.log("Player1 exists:", game.players.get("player1"));
-          console.log("Player1 is alive:", game.players.get("player1")?.isAlive);
-          console.log("Player1 current position:", game.players.get("player1")?.x, game.players.get("player1")?.y);
-          const bombId = game.placeBomb("player1");
+          console.log(`Placing bomb for ${currentPlayerId}...`);
+          const bombId = game.placeBomb(currentPlayerId);
           console.log("Bomb placed:", bombId);
-          console.log("Bombs collection:", gameMap.bombs);
+          
+          // Send bomb placement to server
+          if (ws && lobbyId) {
+            const player = game.players.get(currentPlayerId);
+            if (player) {
+              ws.send(JSON.stringify({
+                type: 'place_bomb',
+                playerId: currentPlayerId,
+                lobbyId: lobbyId,
+                x: player.x,
+                y: player.y
+              }));
+            }
+          }
+          
           if (bombId) {
             updateGame();
           }
         }
 
-        // Player 2 controls (Arrow keys)
-        if (key === "arrowup") movePlayer("player2", 0, -1);
-        if (key === "arrowleft") movePlayer("player2", -1, 0);
-        if (key === "arrowdown") movePlayer("player2", 0, 1);
-        if (key === "arrowright") movePlayer("player2", 1, 0);
-        if (key === "enter") {
-          event.preventDefault(); // Prevent form submission
-          console.log("Placing bomb for player2...");
-          console.log("Player2 current position:", game.players.get("player2")?.x, game.players.get("player2")?.y);
-          const bombId = game.placeBomb("player2");
-          console.log("Bomb placed:", bombId);
-          console.log("Bombs collection:", gameMap.bombs);
-          if (bombId) {
-            updateGame();
-          }
-        }
+
       });
     </script>
   </body>
