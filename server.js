@@ -2,12 +2,50 @@ import express from "express";
 import path from "path";
 import { fileURLToPath } from "url";
 import { dirname } from "path";
+import { Server } from "socket.io";
+import { createServer } from "http";
+
+
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const app = express();
+const server = createServer(app);
+
 const PORT = 3001;
+const io = new Server(server, {
+  cors: {
+    origin: "*",
+    methods: ["GET", "POST"],
+  },
+});
+
+
+const connectedUsers = new Map();
+
+  
+io.on("connection", (socket) => {
+  socket.on("join", (username) => {
+    const name = username || "Anon";
+
+    // Check if this username is already connected
+    if (Array.from(connectedUsers.values()).includes(name)) {
+      // Deny connection
+      socket.emit("errorMessage", "This username is already connected!");
+      return;
+    }
+
+    connectedUsers.set(socket.id, name);
+    console.log("Connected users:", Array.from(connectedUsers.values()));
+
+    // Send updated list to all clients
+    io.emit("userList", Array.from(connectedUsers.values()));
+  });
+
+  // Remove user when they disconnect
+});
+
 
 // Enable CORS for development
 app.use((req, res, next) => {
@@ -185,7 +223,7 @@ app.use((req, res) => {
 });
 
 // Start the server
-app.listen(PORT, () => {
+server.listen(PORT, () => {
   console.log(`🚀 Bomberman Game Server running at http://localhost:${PORT}`);
   console.log(`🏠 Start menu available at http://localhost:${PORT}/`);
   console.log(`🎮 Game page available at http://localhost:${PORT}/game`);
