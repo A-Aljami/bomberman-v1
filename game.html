@@ -12,6 +12,7 @@
     <script type="module">
       import { createElement, render } from "./framework/index.js";
       import { BombermanGame, TILE_TYPES, Player } from "./game/index.js";
+      import { ClientChats } from "./game/lobby.js";
 
       function goBack() {
         window.location.href = "/";
@@ -243,8 +244,34 @@
             }
           }, 2000);
         };
+        
       }
-      
+
+
+      function  connectWebSocket() {
+        ws = new WebSocket(`ws://${window.location.host}/ws`);
+
+        ws.onopen = () => {
+          console.log("WebSocket connected");
+          ClientChats.socket = ws;
+        };
+
+        ws.onmessage = (event) => {
+          const data = JSON.parse(event.data);
+              if (data.type === 'chat_message') {
+            ClientChats.addMessage(data.message);
+            //ClientChats.render();
+          }
+        };
+
+        ws.onclose = () => {
+          console.log("WebSocket disconnected");
+          setTimeout(() => this.connectWebSocket(), 1000);
+        };
+      };
+    
+            connectWebSocket();
+
       // No longer needed - using HTTP + SSE approach
       
       function handleGameWebSocketMessage(data) {
@@ -816,13 +843,34 @@
              },
              "🔄 Manual Sync"
            ),
+           createElement(
+             "button",
+             {
+               className: "chat-toggle-btn",
+               onclick: () => ClientChats.toggleChat(),
+             }, ClientChats.renderChatPopup(),
+             "💬 Chat"
+           ),
          ]);
        }
  
              // Initialize the game
       render(createGameApp(), document.getElementById("app"));
-      
-      // Test bots removed - only real players now
+
+  ClientChats.render = () => {
+    // Select the chat messages container, not the input
+    const chatContainer = document.querySelector('#chat_messages');
+    if (chatContainer) {
+      chatContainer.innerHTML = ClientChats.messages
+        .map(msg => `<p><strong>${msg.playerName}:</strong> ${msg.message}</p>`)
+        .join('');
+    } else {
+      console.warn("Chat messages container not found in DOM");
+    }
+  };
+
+     
+          // Test bots removed - only real players now
  
        // Add keyboard controls
        document.addEventListener("keydown", (event) => {

@@ -3,11 +3,15 @@ import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
+import { WebSocketServer } from 'ws';  // Change this line
 
 // Import our modules
 import { PORT } from './server/config.js';
 import { handlePlayerMoveHTTP, handleGameStateHTTP, handleGameMapHTTP, handleSSE } from './server/apiHandlers.js';
 import { serveFile } from './server/fileServer.js';
+
+import { Server_Chat } from "./server/chat.js";
+
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -16,6 +20,8 @@ const __dirname = dirname(__filename);
 const server = http.createServer((req, res) => {
     const url = new URL(req.url, `http://localhost:${PORT}`);
     const pathname = url.pathname;
+
+
 
     console.log(`Request: ${req.method} ${pathname}`);
 
@@ -85,6 +91,8 @@ const server = http.createServer((req, res) => {
     // Serve the file
     console.log(`Serving file: ${filePath}`);
     serveFile(filePath, res);
+
+    
 });
 
 // Start server
@@ -103,3 +111,270 @@ server.listen(PORT, () => {
     console.log(`   5. No page refreshes needed - uses HTTP + Server-Sent Events`);
     console.log(`\n📡 Server uses HTTP POST for moves + SSE for real-time updates`);
 });
+
+// WebSocket Server for Lobby System
+const ws = new WebSocketServer({ 
+    server,  // Use your existing HTTP server
+    path: '/ws'
+});
+
+// Lobby management
+const lobbies = new Map();
+
+// Helper function to get or create lobby
+function getOrCreateLobby(lobbyId) {
+    if (!lobbies.has(lobbyId)) {
+        lobbies.set(lobbyId, {
+            id: lobbyId,
+            name: `Lobby ${lobbyId}`,
+            players: [],
+            maxPlayers: 4,
+            status: 'waiting',
+            gameState: null
+        });
+    }
+    return lobbies.get(lobbyId);
+}
+
+// Helper function to broadcast to lobby
+function broadcastToLobby(lobbyId, message, excludeWs = null) {
+    const lobby = lobbies.get(lobbyId);
+    if (!lobby) return;
+
+    ws.clients.forEach(client => {
+        if (client !== excludeWs && 
+            client.readyState === 1 && 
+            client.lobbyId === lobbyId) {
+            client.send(JSON.stringify(message));
+        }
+    });
+}
+
+//chat object
+const chat = new Server_Chat(lobbies);
+
+ws.on('connection', (ws) => {
+    console.log('🎮 New WebSocket connection');
+
+    ws.on('message', (message) => {
+        try {
+            const data = JSON.parse(message.toString());
+            console.log('📨 Received:', data);
+            
+            switch (data.type) {
+              case "join_lobby":
+                handleJoinLobby(ws, data);
+                break;
+
+              case "leave_lobby":
+                handleLeaveLobby(ws, data);
+                break;
+
+              case "player_ready":
+                handlePlayerReady(ws, data);
+                break;
+
+              case "start_game":
+                handleStartGame(ws, data);
+                break;
+
+              case "player_move":
+                handlePlayerMove(ws, data);
+                break;
+
+              case "message":
+                let messageData =(
+                  {
+                    playerID: data.playerID,
+                    playerName: data.playerName,
+                    message: data.message,
+                    time: new Date().getTime(),
+                  });
+
+
+                chat.messages.set(
+                `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+                messageData
+                );
+
+                console.table(
+                  [...chat.messages.entries()].map(([playerID, info]) => ({
+                    playerID,
+                    ...info,
+                  }))
+                );
+
+                let allMessages = [...chat.messages.values()];
+
+
+                broadcastToLobby(data.lobbyId, {
+                  type: "showMessages",
+                  data: allMessages,
+                });
+                break;
+
+                case "showMessages": 
+                let allMessagesz = [...chat.messages.values()];
+
+                    broadcastToLobby(data.lobbyId, {
+                      type: "message",
+                      data: allMessagesz,
+                    });
+                break;
+
+
+              default:
+                console.log("Unknown message type:", data.type);
+            }
+        } catch (error) {
+            console.error('Error parsing WebSocket message:', error);
+            ws.send(JSON.stringify({
+                type: 'error',
+                message: 'Invalid message format'
+            }));
+        }
+    });
+    
+    ws.on('close', () => {
+        console.log('👋 WebSocket connection closed');
+        if (ws.lobbyId && ws.playerId) {
+            handleLeaveLobby(ws, {
+                lobbyId: ws.lobbyId,
+                playerId: ws.playerId
+            });
+        }
+    });
+});
+
+
+// Handler functions
+function handleJoinLobby(ws, data) {
+    const lobby = getOrCreateLobby(data.lobbyId);
+    
+    if (lobby.players.length >= lobby.maxPlayers) {
+        ws.send(JSON.stringify({
+            type: 'error',
+            message: 'Lobby is full'
+        }));
+        return;
+    }
+    
+    if (lobby.players.find(p => p.id === data.playerId)) {
+        ws.send(JSON.stringify({
+            type: 'error',
+            message: 'Player already in lobby'
+        }));
+        return;
+    }
+    
+    const player = {
+        id: data.playerId,
+        name: data.playerName,
+        avatar: data.avatar,
+        ready: false
+    };
+    
+    lobby.players.push(player);
+    ws.lobbyId = data.lobbyId;
+    ws.playerId = data.playerId;
+    
+    ws.send(JSON.stringify({
+        type: 'joined_lobby',
+        lobby: lobby
+    }));
+    
+    broadcastToLobby(data.lobbyId, {
+        type: 'lobby_update',
+        lobby: lobby
+    }, ws);
+    
+    console.log(`Player ${data.playerName} joined lobby ${data.lobbyId}`);
+}
+
+function handleLeaveLobby(ws, data) {
+    const lobby = lobbies.get(data.lobbyId);
+    if (!lobby) return;
+    
+    lobby.players = lobby.players.filter(p => p.id !== data.playerId);
+    
+    delete ws.lobbyId;
+    delete ws.playerId;
+    
+    if (lobby.players.length === 0) {
+        lobbies.delete(data.lobbyId);
+        console.log(`Lobby ${data.lobbyId} removed (empty)`);
+    } else {
+        broadcastToLobby(data.lobbyId, {
+            type: 'lobby_update',
+            lobby: lobby
+        });
+    }
+    
+    console.log(`Player left lobby ${data.lobbyId}`);
+}
+
+function handlePlayerReady(ws, data) {
+    const lobby = lobbies.get(data.lobbyId);
+    if (!lobby) return;
+    
+    const player = lobby.players.find(p => p.id === data.playerId);
+    if (!player) return;
+    
+    player.ready = data.ready;
+    
+    broadcastToLobby(data.lobbyId, {
+        type: 'lobby_update',
+        lobby: lobby
+    });
+    
+    console.log(`Player ${player.name} is ${data.ready ? 'ready' : 'not ready'}`);
+}
+
+function handleStartGame(ws, data) {
+    const lobby = lobbies.get(data.lobbyId);
+    if (!lobby) return;
+    
+    if (lobby.players.length < 2) {
+        ws.send(JSON.stringify({
+            type: 'error',
+            message: 'Need at least 2 players to start'
+        }));
+        return;
+    }
+    
+    if (!lobby.players.every(p => p.ready)) {
+        ws.send(JSON.stringify({
+            type: 'error',
+            message: 'All players must be ready'
+        }));
+        return;
+    }
+    
+    lobby.status = 'in_game';
+    
+    broadcastToLobby(data.lobbyId, {
+        type: 'game_start',
+        lobby: lobby
+    });
+    
+    ws.send(JSON.stringify({
+        type: 'game_start',
+        lobby: lobby
+    }));
+    
+    console.log(`Game started in lobby ${data.lobbyId}`);
+}
+
+function handlePlayerMove(ws, data) {
+    if (ws.lobbyId) {
+        broadcastToLobby(ws.lobbyId, {
+            type: 'player_move',
+            playerId: data.playerId,
+            x: data.x,
+            y: data.y,
+            direction: data.direction
+        }, ws);
+    }
+}
+
+console.log('🔌 WebSocket server set up on /ws');

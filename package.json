@@ -9,9 +9,14 @@
     "dev": "node server.js"
   },
   "dependencies": {
-    "ws": "^8.14.2"
+    "ws": "^8.18.3"
   },
-  "keywords": ["bomberman", "game", "multiplayer", "lobby"],
+  "keywords": [
+    "bomberman",
+    "game",
+    "multiplayer",
+    "lobby"
+  ],
   "author": "",
   "license": "MIT"
 }
