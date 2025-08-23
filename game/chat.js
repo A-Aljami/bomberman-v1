@@ -153,6 +153,10 @@ export class ClientChat {
                   style:
                     "padding: 8px 12px; background: #4CAF50; border: none; color: #fff; cursor: pointer; margin-left: 8px;",
                   onclick: () => {
+                        this.lobbyInfo = JSON.parse(
+                          localStorage.getItem("bomberman_lobby")
+                        );
+
                     const msg = document
                       .getElementById("message_box")
                       .value.trim();
@@ -181,10 +185,11 @@ export class ClientChat {
 
   toggleChat() {
     this.showChat = !this.showChat;
+    console.log("Chat toggled, showChat:", this.lobbyInfo);
     this.socket.send(
       JSON.stringify({
         type: "showMessages",
-        lobbyId: this.lobbyInfo.lobbyId,
+        lobbyId:  "lobby1",
       })
     );
     if (this.render) this.render();

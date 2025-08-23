@@ -138,18 +138,34 @@ function getOrCreateLobby(lobbyId) {
 
 // Helper function to broadcast to lobby
 function broadcastToLobby(lobbyId, message, excludeWs = null) {
-    const lobby = lobbies.get(lobbyId);
-    if (!lobby) return;
-
+    console.log('📡 Broadcasting to lobby:', lobbyId, 'message type:', message.type);
+    let clientCount = 0;
+    let totalClients = 0;
+    
     ws.clients.forEach(client => {
+        totalClients++;
+        console.log('📡 Checking client - lobbyId:', client.lobbyId, 'readyState:', client.readyState);
+        
         if (client !== excludeWs && 
             client.readyState === 1 && 
             client.lobbyId === lobbyId) {
-            client.send(JSON.stringify(message));
+            
+            console.log('📡 Sending message to client in lobby:', lobbyId);
+            try {
+                client.send(JSON.stringify(message));
+                clientCount++;
+                console.log('📡 ✅ Message sent successfully');
+            } catch (error) {
+                console.error('📡 ❌ Error sending message:', error);
+            }
         }
     });
+    
+    console.log(`📡 Message sent to ${clientCount}/${totalClients} clients in lobby: ${lobbyId}`);
+    if (clientCount === 0) {
+        console.warn('📡 ⚠️  No clients found in lobby:', lobbyId);
+    }
 }
-
 //chat object
 const chat = new Server_Chat(lobbies);
 
@@ -217,7 +233,7 @@ ws.on('connection', (ws) => {
                 let allMessagesz = [...chat.messages.values()];
 
                     broadcastToLobby(data.lobbyId, {
-                      type: "message",
+                      type: "showMessages",
                       data: allMessagesz,
                     });
                 break;
@@ -264,6 +280,12 @@ function handleJoinLobby(ws, data) {
             type: 'error',
             message: 'Player already in lobby'
         }));
+        let allMessagesz = [...chat.messages.values()];
+
+        broadcastToLobby(data.lobbyId, {
+            type: "showMessages",
+            data: allMessagesz,
+        });
         return;
     }
     

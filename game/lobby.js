@@ -121,8 +121,23 @@ export class LobbySystem {
           })
         );
       }
-    }, 100);
+    }, 500);
+  
+    
+    localStorage.setItem(
+      "bomberman_lobby",
+      JSON.stringify({
+        playerId: this.playerId,
+        playerName: this.playerName,
+        playerAvatar: this.selectedAvatar,
+        lobbyId: this.currentLobby.id,
+        players: this.currentLobby.players,
+      })
+    );
+    
+  
   }
+
 
   leaveLobby() {
     if (this.ws && this.currentLobby) {
@@ -171,7 +186,9 @@ export class LobbySystem {
   }
 
   redirectToGame() {
+
     // Store lobby info in localStorage for the game to use
+    /*
     localStorage.setItem(
       "bomberman_lobby",
       JSON.stringify({
@@ -182,6 +199,7 @@ export class LobbySystem {
         players: this.currentLobby.players,
       })
     );
+    */
 
     // Redirect to the game page
     window.location.href = "/game";
@@ -395,3 +413,4 @@ export class LobbySystem {
 }
 
 export const lobby  = new LobbySystem();
+window.ClientChats = ClientChats;
