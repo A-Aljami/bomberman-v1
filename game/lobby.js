@@ -127,11 +127,11 @@ export class LobbySystem {
     localStorage.setItem(
       "bomberman_lobby",
       JSON.stringify({
-        playerId: this.playerId,
+        playerId: this?.playerId,
         playerName: this.playerName,
         playerAvatar: this.selectedAvatar,
-        lobbyId: this.currentLobby.id,
-        players: this.currentLobby.players,
+        lobbyId: this?.currentLobby?.id ?? "lobby1",
+        players: this?.currentLobby?.players ?? [],
       })
     );
     
