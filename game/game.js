@@ -75,6 +75,10 @@ export class BombermanGame {
         // Clear bomb tile
         this.map.setTile(x, y, TILE_TYPES.EMPTY);
         
+        // Track destroyed blocks and affected players
+        const destroyedBlocks = [];
+        const affectedPlayers = [];
+        
         // Create explosion in 4 directions
         const directions = [
             {dx: 0, dy: -1}, // Up
@@ -95,6 +99,8 @@ export class BombermanGame {
                 
                 if (tile === TILE_TYPES.BLOCK) {
                     this.map.setTile(explosionX, explosionY, TILE_TYPES.EMPTY);
+                    destroyedBlocks.push({x: explosionX, y: explosionY});
+                    
                     // Chance to spawn powerup
                     if (Math.random() < 0.2) {
                         const powerupType = Math.floor(Math.random() * 3);
@@ -105,9 +111,17 @@ export class BombermanGame {
                 }
                 
                 // Damage players in explosion
-                this.damagePlayersAt(explosionX, explosionY);
+                const playerDamaged = this.damagePlayersAt(explosionX, explosionY);
+                if (playerDamaged) {
+                    affectedPlayers.push({x: explosionX, y: explosionY, playerId: playerDamaged.id});
+                }
             }
         });
+        
+        // Notify server about bomb explosion if callback is set
+        if (this.onBombExploded) {
+            this.onBombExploded(bomb.id, x, y, destroyedBlocks, affectedPlayers);
+        }
     }
     
     // Damage players at position
@@ -115,8 +129,10 @@ export class BombermanGame {
         for (const player of this.players.values()) {
             if (player.x === x && player.y === y && player.isAlive) {
                 player.takeDamage();
+                return player; // Return the damaged player
             }
         }
+        return null; // No player was damaged
     }
     
     // Check if game should end

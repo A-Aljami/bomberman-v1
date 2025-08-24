@@ -34,6 +34,30 @@
     // Create game instance (not just map)
     const game = new BombermanGame();
     let gameMap = game.map; // Access the map from the game instance
+    
+    // Set up callback to notify server when bombs explode
+    game.onBombExploded = (bombId, x, y, destroyedBlocks, affectedPlayers) => {
+        console.log(`💥 Bomb ${bombId} exploded at (${x}, ${y})`);
+        console.log('Destroyed blocks:', destroyedBlocks);
+        console.log('Affected players:', affectedPlayers);
+        console.log('Current lobbyId:', lobbyId);
+        
+        // Send bomb explosion to server via WebSocket
+        if (gameWebSocket && gameWebSocket.readyState === WebSocket.OPEN) {
+            gameWebSocket.send(JSON.stringify({
+                type: 'bomb_exploded',
+                lobbyId: lobbyId,
+                bombId: bombId,
+                x: x,
+                y: y,
+                destroyedBlocks: destroyedBlocks,
+                affectedPlayers: affectedPlayers
+            }));
+            console.log('💥 Bomb explosion sent to server');
+        } else {
+            console.warn('WebSocket not available for bomb explosion notification');
+        }
+    };
 
     // Load shared map from server
     async function loadSharedMap() {
@@ -337,10 +361,14 @@
               y: data.bomb.y,
               playerId: data.bomb.playerId,
               timer: 3000, // 3 seconds
-              range: 2,
+              range: data.bomb.range || 2,
               placedAt: data.bomb.placedAt
             };
             gameMap.bombs.set(bomb.id, bomb);
+            
+            // Also update the tile to show the bomb
+            gameMap.setTile(data.bomb.x, data.bomb.y, TILE_TYPES.BOMB);
+            
             // Show visual feedback for bomb placement
             showBombPlacementFeedback(data.bomb.x, data.bomb.y);
             // Force immediate visual update
@@ -352,6 +380,26 @@
           // Remove bomb from map when it explodes
           console.log(`Bomb ${data.bombId} exploded at ${data.x}, ${data.y}`);
           gameMap.bombs.delete(data.bombId);
+          
+          // Update map tiles for destroyed blocks
+          if (data.destroyedBlocks) {
+            data.destroyedBlocks.forEach(block => {
+              console.log(`Updating destroyed block at (${block.x}, ${block.y})`);
+              gameMap.setTile(block.x, block.y, TILE_TYPES.EMPTY);
+            });
+          }
+          
+          // Update affected players
+          if (data.affectedPlayers) {
+            data.affectedPlayers.forEach(affected => {
+              const player = game.players.get(affected.playerId);
+              if (player) {
+                console.log(`Player ${affected.playerId} was affected by explosion`);
+                // The player damage is already handled locally, just update display
+              }
+            });
+          }
+          
           // Force immediate visual update
           updateGame();
           console.log(`Bomb exploded - screen updated`);
@@ -698,6 +746,25 @@
                 if (player && game.placeBomb(playerId)) {
                   // Show local bomb placement feedback
                   showBombPlacementFeedback(player.x, player.y);
+                  
+                  // Send bomb placement to server via WebSocket
+                  if (gameWebSocket && gameWebSocket.readyState === WebSocket.OPEN) {
+                    const bombId = `bomb_${playerId}_${Date.now()}`;
+                    const message = {
+                      type: 'place_bomb',
+                      lobbyId: lobbyId,
+                      playerId: playerId,
+                      bombId: bombId,
+                      x: player.x,
+                      y: player.y,
+                      range: player.powerups.flames || 1
+                    };
+                    console.log('💣 Sending bomb placement to server:', message);
+                    gameWebSocket.send(JSON.stringify(message));
+                  } else {
+                    console.warn('WebSocket not available for bomb placement notification');
+                  }
+                  
                   updateGame();
                 }
               },
@@ -946,6 +1013,24 @@
           if (player) {
             showBombPlacementFeedback(player.x, player.y);
           }
+          
+          // Send bomb placement to server via WebSocket
+          if (gameWebSocket && gameWebSocket.readyState === WebSocket.OPEN) {
+            const message = {
+              type: 'place_bomb',
+              lobbyId: lobbyId,
+              playerId: currentPlayerId,
+              bombId: bombId,
+              x: player.x,
+              y: player.y,
+              range: player.powerups.flames || 1
+            };
+            console.log('💣 Sending bomb placement to server (keyboard):', message);
+            gameWebSocket.send(JSON.stringify(message));
+          } else {
+            console.warn('WebSocket not available for bomb placement notification');
+          }
+          
           updateGame();
         }
       }

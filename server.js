@@ -198,6 +198,14 @@ ws.on('connection', (ws) => {
                 handlePlayerMove(ws, data);
                 break;
 
+              case "place_bomb":
+                handlePlaceBomb(ws, data);
+                break;
+
+              case "bomb_exploded":
+                handleBombExploded(ws, data);
+                break;
+
               case "message":
                 let messageData =(
                   {
@@ -395,6 +403,37 @@ function handlePlayerMove(ws, data) {
             x: data.x,
             y: data.y,
             direction: data.direction
+        }, ws);
+    }
+}
+
+function handlePlaceBomb(ws, data) {
+    if (ws.lobbyId) {
+        console.log(`💣 Player ${data.playerId} placed bomb at (${data.x}, ${data.y})`);
+        broadcastToLobby(ws.lobbyId, {
+            type: 'bomb_placed',
+            bomb: {
+                id: data.bombId,
+                x: data.x,
+                y: data.y,
+                playerId: data.playerId,
+                range: data.range,
+                placedAt: Date.now()
+            }
+        }, ws);
+    }
+}
+
+function handleBombExploded(ws, data) {
+    if (ws.lobbyId) {
+        console.log(`💥 Bomb ${data.bombId} exploded at (${data.x}, ${data.y})`);
+        broadcastToLobby(ws.lobbyId, {
+            type: 'bomb_exploded',
+            bombId: data.bombId,
+            x: data.x,
+            y: data.y,
+            destroyedBlocks: data.destroyedBlocks || [],
+            affectedPlayers: data.affectedPlayers || []
         }, ws);
     }
 }
