@@ -31,6 +31,7 @@
       window.location.href = "/";
     }
 
+    
     // Create game instance (not just map)
     const game = new BombermanGame();
     let gameMap = game.map; // Access the map from the game instance
@@ -996,44 +997,50 @@
         currentPlayerId = "player1";
       }
 
-      // Current player controls (WASD only)
-      if (key === "w") movePlayer(currentPlayerId, 0, -1);
-      if (key === "a") movePlayer(currentPlayerId, -1, 0);
-      if (key === "s") movePlayer(currentPlayerId, 0, 1);
-      if (key === "d") movePlayer(currentPlayerId, 1, 0);
-      if (key === " ") {
-        event.preventDefault(); // Prevent page scrolling
-        console.log(`Placing bomb for ${currentPlayerId}...`);
-        const bombId = game.placeBomb(currentPlayerId);
-        console.log("Bomb placed:", bombId);
+      //Pervent Player to move while typing
 
-        if (bombId) {
-          // Show local bomb placement feedback
-          const player = game.players.get(currentPlayerId);
-          if (player) {
-            showBombPlacementFeedback(player.x, player.y);
+      let ChatBoxShow = window.ClientChats.showChat;
+
+      if (!ChatBoxShow) {
+        // Current player controls (WASD only)
+        if (key === "w") movePlayer(currentPlayerId, 0, -1);
+        if (key === "a") movePlayer(currentPlayerId, -1, 0);
+        if (key === "s") movePlayer(currentPlayerId, 0, 1);
+        if (key === "d") movePlayer(currentPlayerId, 1, 0);
+        if (key === " ") {
+          event.preventDefault(); // Prevent page scrolling
+          console.log(`Placing bomb for ${currentPlayerId}...`);
+          const bombId = game.placeBomb(currentPlayerId);
+          console.log("Bomb placed:", bombId);
+
+          if (bombId) {
+            // Show local bomb placement feedback
+            const player = game.players.get(currentPlayerId);
+            if (player) {
+              showBombPlacementFeedback(player.x, player.y);
+            }
+            
+            // Send bomb placement to server via WebSocket
+            if (gameWebSocket && gameWebSocket.readyState === WebSocket.OPEN) {
+              const message = {
+                type: 'place_bomb',
+                lobbyId: lobbyId,
+                playerId: currentPlayerId,
+                bombId: bombId,
+                x: player.x,
+                y: player.y,
+                range: player.powerups.flames || 1
+              };
+              console.log('💣 Sending bomb placement to server (keyboard):', message);
+              gameWebSocket.send(JSON.stringify(message));
+            } else {
+              console.warn('WebSocket not available for bomb placement notification');
+            }
+            
+            updateGame();
           }
-          
-          // Send bomb placement to server via WebSocket
-          if (gameWebSocket && gameWebSocket.readyState === WebSocket.OPEN) {
-            const message = {
-              type: 'place_bomb',
-              lobbyId: lobbyId,
-              playerId: currentPlayerId,
-              bombId: bombId,
-              x: player.x,
-              y: player.y,
-              range: player.powerups.flames || 1
-            };
-            console.log('💣 Sending bomb placement to server (keyboard):', message);
-            gameWebSocket.send(JSON.stringify(message));
-          } else {
-            console.warn('WebSocket not available for bomb placement notification');
-          }
-          
-          updateGame();
         }
-      }
+    }
 
 
     });

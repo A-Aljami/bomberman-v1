@@ -37,7 +37,7 @@ export class LobbySystem {
         this.handleGameInput(e);
       }
 
-      if (e.key === "Tab") {
+      if (e.key.toLocaleLowerCase() === "c") {
         this.showChatPopUp();
       }
     });
@@ -111,6 +111,17 @@ export class LobbySystem {
 
     setTimeout(() => {
       if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+        localStorage.setItem(
+          "bomberman_lobby",
+          JSON.stringify({
+            playerId: this.playerId,
+            playerName: this.playerName,
+            playerAvatar: this.selectedAvatar,
+            lobbyId: "lobby1",
+            players: [],
+          })
+        );
+
         this.ws.send(
           JSON.stringify({
             type: "join_lobby",
@@ -120,22 +131,16 @@ export class LobbySystem {
             lobbyId: "lobby1",
           })
         );
+
+        // Only request messages after joining
+        this.ws.send(
+          JSON.stringify({
+            type: "showMessages",
+            lobbyId: "lobby1",
+          })
+        );
       }
     }, 500);
-  
-    
-    localStorage.setItem(
-      "bomberman_lobby",
-      JSON.stringify({
-        playerId: this?.playerId,
-        playerName: this.playerName,
-        playerAvatar: this.selectedAvatar,
-        lobbyId: this?.currentLobby?.id ?? "lobby1",
-        players: this?.currentLobby?.players ?? [],
-      })
-    );
-    
-  
   }
 
 

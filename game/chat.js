@@ -14,6 +14,10 @@ export class ClientChat {
   addMessageToChat(message) {
     this.messages = (message);
     if (this.render) this.render();
+    setTimeout(() => {
+      const container = document.getElementById("chat_messages_container");
+      if (container) container.scrollTop = container.scrollHeight;
+    }, 0);
   }
 
   renderChatPopup() {
@@ -123,6 +127,7 @@ export class ClientChat {
           createElement(
             "div",
             {
+              id: "chat_messages_container",
               style:
                 "flex: 1; padding: 8px; overflow-y: auto; font-size: 12px;",
             },
@@ -186,12 +191,19 @@ export class ClientChat {
   toggleChat() {
     this.showChat = !this.showChat;
     console.log("Chat toggled, showChat:", this.lobbyInfo);
-    this.socket.send(
-      JSON.stringify({
-        type: "showMessages",
-        lobbyId:  "lobby1",
-      })
-    );
+      const stored = localStorage.getItem("bomberman_lobby");
+      this.lobbyInfo = stored ? JSON.parse(stored) : null;
+
+      console.log("Chat toggled, showChat:", this.showChat);
+
+      if (this.socket && this.socket.readyState === WebSocket.OPEN) {
+        this.socket.send(
+          JSON.stringify({
+            type: "showMessages",
+            lobbyId: "lobby1",
+          })
+        );
+      }
     if (this.render) this.render();
   }
 }
