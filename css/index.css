@@ -1,8 +1,10 @@
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
 body {
   margin: 0;
-  padding: 30px;
-  font-family: 'Press Start 2P', 'Orbitron', 'Audiowide', 'VT323', 'Courier New', monospace;
-  background-color: #34495e;
+  padding: 0;
+  font-family: 'Press Start 2P', monospace;
+  background-color: #000000;
   color: white;
   display: flex;
   flex-direction: column;
@@ -21,122 +23,230 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  background-color: #000000;
 }
 
-.background-image {
+/* 3D Character Background */
+.character-background {
   position: absolute;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
+  top: 50%;
+  transform: translateY(-50%);
   z-index: 1;
+  opacity: 0.3;
 }
 
-.menu-bg {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
-  display: block;
+.character-left {
+  left: 50px;
 }
 
-.content-overlay {
+.character-right {
+  right: 50px;
+}
+
+.character-3d {
+  width: 300px;
+  height: auto;
+  filter: brightness(0.7) contrast(1.2);
+  animation: float 3s ease-in-out infinite;
+}
+
+.character-left .character-3d {
+  animation: floatLeft 3s ease-in-out infinite;
+}
+
+.character-right .character-3d {
+  animation: floatRight 3.5s ease-in-out infinite; /* Slightly different timing for variety */
+  transform: scaleX(-1); /* Face the other direction */
+}
+
+@keyframes floatLeft {
+  0% { transform: translateY(-10px); }
+  50% { transform: translateY(10px); }
+  100% { transform: translateY(-10px); }
+}
+
+@keyframes floatRight {
+  0% { transform: translateY(10px) scaleX(-1); }
+  50% { transform: translateY(-10px) scaleX(-1); }
+  100% { transform: translateY(10px) scaleX(-1); }
+}
+
+/* Bomberman Title Styling */
+.title-container {
+  margin-bottom: 60px;
   position: relative;
-  z-index: 2;
-  text-align: right;
-  padding: 4rem;
-  margin-left: 14%;
-  background-image: url('../game/assets/metal-plate-background.png');
-  background-size: cover;
-  background-position: center;
-
+  z-index: 10;
 }
 
-h1 {
-  font-size: 3rem;
-  margin-bottom: 2rem;
-  color: #ecf0f1;
-  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+.bomberman-title {
+  font-size: 80px;
+  line-height: 0.8;
+  margin: 0;
+  position: relative;
+  font-weight: normal;
 }
 
-/* 8-bit Button Styles */
-.eightbit-btn {
-  background: #92CD41;
+.bomber-text {
+  color: #FFD700;
+  text-shadow: 
+    4px 4px 0px #8B0000,
+    8px 8px 0px #000000;
   display: inline-block;
-  position: relative;
-  text-align: center;
-  font-size: 30px;
-  padding: 20px;
-  font-family: 'Press Start 2P', cursive;
-  text-decoration: none; 
+  letter-spacing: 4px;
+}
+
+.man-text {
+  color: #FFD700;
+  text-shadow: 
+    4px 4px 0px #8B0000,
+    8px 8px 0px #000000;
+  display: inline-block;
+  letter-spacing: 4px;
+}
+
+.trademark {
+  font-size: 24px;
   color: white;
-  box-shadow: inset -4px -4px 0px 0px #4AA52E;
-  border: none;
-  cursor: pointer;
-  transition: all 0.1s ease;
-}
-
-.eightbit-btn:hover,
-.eightbit-btn:focus {
-  background: #76c442;
-  box-shadow: inset -6px -6px 0px 0px #4AA52E;
-  transform: scale(1.05);
-  transition: all 0.1s ease;
-}
-
-.eightbit-btn:active {
-  box-shadow: inset 4px 4px 0px 0px #4AA52E;
-}
-
-.eightbit-btn:before,
-.eightbit-btn:after {
-  content: '';
   position: absolute;
-  width: 100%;
-  height: 100%;
-  box-sizing: content-box;
-}
-
-.eightbit-btn:before {
-  top: -6px;
-  left: 0;
-  border-top: 6px black solid;
-  border-bottom: 6px black solid;
-}
-
-.eightbit-btn:after {
-  left: -6px;
   top: 0;
-  border-left: 6px black solid;
-  border-right: 6px black solid;
+  right: -30px;
+  text-shadow: 2px 2px 0px #000000;
 }
 
-.eightbit-btn--reset {
-  background: #E76E55;
-  box-shadow: inset -4px -4px 0px 0px #8C2022;
+/* Menu Container */
+.menu-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 80px;
+  position: relative;
+  z-index: 10;
 }
 
-.eightbit-btn--reset:hover,
-.eightbit-btn--reset:focus {
-  background: #CE372B;
-  box-shadow: inset -6px -6px 0px 0px #8C2022;
+/* Start Section with animated arrow */
+.start-section {
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  position: relative;
 }
 
-.eightbit-btn--reset:active {
-  box-shadow: inset 4px 4px 0px 0px #8C2022;
+/* Animated Arrow */
+.animated-arrow {
+  color: #FFFFFF;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 24px;
+  text-shadow: 2px 2px 0px #000000;
+  animation: pointLeft 2s ease-in-out infinite;
 }
 
-.eightbit-btn--proceed {
-  background: #F7D51D;
-  box-shadow: inset -4px -4px 0px 0px #E59400;
+@keyframes pointLeft {
+  0% { transform: translateX(0px); }
+  50% { transform: translateX(-10px); }
+  100% { transform: translateX(0px); }
 }
 
-.eightbit-btn--proceed:hover,
-.eightbit-btn--proceed:focus {
-  background: #F2C409;
-  box-shadow: inset -6px -6px 0px 0px #E59400;
+/* Start Button */
+.menu-button {
+  background: none;
+  border: none;
+  color: white;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 24px;
+  cursor: pointer;
+  padding: 10px 20px;
+  transition: all 0.2s ease;
+  letter-spacing: 2px;
 }
 
-.eightbit-btn--proceed:active {
-  box-shadow: inset 4px 4px 0px 0px #E59400;
+.start-button {
+  color: #FFFFFF;
+  text-shadow: 2px 2px 0px #000000;
+}
+
+.start-button:hover {
+  color: #FFD700;
+  transform: scale(1.1);
+}
+
+.start-button:active {
+  transform: scale(0.95);
+}
+
+/* Copyright */
+.copyright {
+  position: absolute;
+  bottom: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 12px;
+  line-height: 2;
+  color: #CCCCCC;
+  letter-spacing: 1px;
+  text-shadow: 1px 1px 0px #000000;
+}
+
+/* Responsive adjustments */
+@media (max-width: 1024px) {
+  .bomberman-title {
+    font-size: 60px;
+  }
+  
+  .menu-button, .animated-arrow {
+    font-size: 20px;
+  }
+  
+  .character-3d {
+    width: 250px;
+  }
+  
+  .character-left {
+    left: 30px;
+  }
+  
+  .character-right {
+    right: 30px;
+  }
+  
+  .copyright {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 768px) {
+  .bomberman-title {
+    font-size: 40px;
+  }
+  
+  .menu-button, .animated-arrow {
+    font-size: 16px;
+  }
+  
+  .start-section {
+    gap: 20px;
+  }
+  
+  .character-3d {
+    width: 180px;
+  }
+  
+  .character-left {
+    left: 20px;
+  }
+  
+  .character-right {
+    right: 20px;
+  }
+  
+  .character-background {
+    opacity: 0.2;
+  }
+  
+  .copyright {
+    font-size: 8px;
+    bottom: 20px;
+  }
 }

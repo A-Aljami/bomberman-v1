@@ -31,6 +31,54 @@
       window.location.href = "/";
     }
 
+    // Toggle pause menu
+    function togglePauseMenu() {
+      const pauseMenu = document.getElementById('pause-menu');
+      if (pauseMenu) {
+        pauseMenu.classList.toggle('hidden');
+        if (!pauseMenu.classList.contains('hidden')) {
+          // Reset to first option when opening
+          selectMenuOption(0);
+        }
+      }
+    }
+
+    // Menu navigation variables
+    let currentMenuOption = 0;
+    const menuOptions = ['resume-option', 'back-option'];
+
+    // Select menu option
+    function selectMenuOption(index) {
+      currentMenuOption = index;
+      updateMenuArrow();
+    }
+
+    // Update arrow visibility
+    function updateMenuArrow() {
+      // Hide all arrows first
+      for (let i = 0; i < menuOptions.length; i++) {
+        const arrow = document.getElementById(`arrow-${i}`);
+        if (arrow) {
+          arrow.style.visibility = 'hidden';
+        }
+      }
+      
+      // Show the arrow for the current selection
+      const currentArrow = document.getElementById(`arrow-${currentMenuOption}`);
+      if (currentArrow) {
+        currentArrow.style.visibility = 'visible';
+      }
+    }
+
+    // Execute selected menu option
+    function executeMenuOption() {
+      if (currentMenuOption === 0) {
+        togglePauseMenu(); // Resume
+      } else if (currentMenuOption === 1) {
+        goBack(); // Back to Menu
+      }
+    }
+
     
     // Create game instance (not just map)
     const game = new BombermanGame();
@@ -585,9 +633,9 @@
         case TILE_TYPES.EMPTY:
           return "";
         case TILE_TYPES.WALL:
-          return "W";
+          return "";
         case TILE_TYPES.BLOCK:
-          return "B";
+          return "";
         case TILE_TYPES.BOMB:
           return "💣";
         case TILE_TYPES.EXPLOSION:
@@ -818,6 +866,11 @@
             player => player.x === x && player.y === y && player.isAlive
           );
 
+          // Debug logging for corner positions
+          if ((x === 1 && y === 1) || (x === 13 && y === 1) || (x === 1 && y === 11) || (x === 13 && y === 11)) {
+            console.log(`Corner position (${x}, ${y}) - Player found:`, playerAtPosition ? playerAtPosition.id : 'none');
+          }
+
           // Determine what to display (bomb takes priority, then player, then base tile)
           let displayClass = getTileClass(tile);
           let displaySymbol = getTileSymbol(tile);
@@ -828,13 +881,22 @@
             console.log(`Setting bomb display - Class: ${displayClass}, Symbol: "${displaySymbol}"`);
           } else if (playerAtPosition) {
             displayClass = `tile-${playerAtPosition.id}`;
-            displaySymbol = getTileSymbol(tile); // Keep base tile symbol for background
+            displaySymbol = ''; // No symbol needed - show player image only
+          }
+
+          // Check if this is a spawn position and add spawn class ONLY if no player is present
+          let spawnClass = '';
+          if (!playerAtPosition) {
+            if (x === 1 && y === 1) spawnClass = ' tile-1'; // Top-left spawn
+            else if (x === 13 && y === 1) spawnClass = ' tile-2'; // Top-right spawn  
+            else if (x === 1 && y === 11) spawnClass = ' tile-3'; // Bottom-left spawn
+            else if (x === 13 && y === 11) spawnClass = ' tile-4'; // Bottom-right spawn
           }
 
           const tileElement = createElement(
             "div",
             {
-              className: `map-tile ${displayClass}`,
+              className: `map-tile ${displayClass}${spawnClass}`,
               title: `Position: ${x},${y} | Type: ${tile}`,
             },
             displaySymbol
@@ -851,123 +913,42 @@
     // Create the main game app
     function createGameApp() {
       return createElement("div", { className: "game-container" }, [
-        createElement("h1", {}, "Bomberman Game"),
-        // Real-time status indicator
+        // Settings menu button
         createElement("div", {
-          className: `real-time-status ${eventSource && eventSource.readyState === EventSource.OPEN ? '' : 'disconnected'}`
-        }, eventSource && eventSource.readyState === EventSource.OPEN ? "🟢 Real-time Connected (HTTP+SSE)" : "🔴 Disconnected"),
+          className: "settings-menu",
+          onclick: togglePauseMenu,
+          title: "Settings"
+        }, "⚙"),
         createMapWithPlayers(),
-        createElement("div", { className: "controls" }, [
-          ...Array.from(game.players.values()).map(player =>
-            createPlayerControls(player.id, player.nickname || player.name || player.id)
-          )
+        // Pause menu overlay
+        createElement("div", {
+          id: "pause-menu",
+          className: "pause-menu hidden"
+        }, [
+          createElement("div", { className: "pause-menu-content" }, [
+            createElement("h2", { className: "menu-title" }, "MENU"),
+            createElement("div", { className: "menu-options" }, [
+              createElement("div", { 
+                className: "menu-option",
+                id: "resume-option",
+                onclick: togglePauseMenu,
+                onmouseover: () => selectMenuOption(0)
+              }, [
+                createElement("span", { className: "option-arrow", id: "arrow-0" }, "▶"),
+                createElement("span", { className: "option-text" }, "RESUME")
+              ]),
+              createElement("div", { 
+                className: "menu-option",
+                id: "back-option", 
+                onclick: goBack,
+                onmouseover: () => selectMenuOption(1)
+              }, [
+                createElement("span", { className: "option-arrow", id: "arrow-1" }, "▶"),
+                createElement("span", { className: "option-text" }, "BACK TO MENU")
+              ])
+            ])
+          ])
         ]),
-        createPlayerInfo(),
-        createElement("div", { className: "debug-info" }, [
-          createElement(
-            "p",
-            {},
-            `Map Size: ${gameMap.width} x ${gameMap.height}`
-          ),
-          createElement(
-            "p",
-            {},
-            `Total Tiles: ${gameMap.width * gameMap.height}`
-          ),
-          createElement(
-            "p",
-            {},
-            `Empty Tiles: ${gameMap.tiles.flat().filter((t) => t === TILE_TYPES.EMPTY)
-              .length
-            }`
-          ),
-          createElement(
-            "p",
-            {},
-            `Wall Tiles: ${gameMap.tiles.flat().filter((t) => t === TILE_TYPES.WALL).length
-            }`
-          ),
-          createElement(
-            "p",
-            {},
-            `Block Tiles: ${gameMap.tiles.flat().filter((t) => t === TILE_TYPES.BLOCK)
-              .length
-            }`
-          ),
-          // Real-time connection debugging info
-          createElement(
-            "p",
-            {},
-            `Connection Status: ${eventSource ? (eventSource.readyState === EventSource.OPEN ? 'Connected (HTTP+SSE)' : 'Disconnected') : 'Not initialized'}`
-          ),
-          createElement(
-            "p",
-            {},
-            `Active Bombs: ${gameMap.bombs.size}`
-          ),
-          createElement(
-            "p",
-            {},
-            `Connected Players: ${Array.from(game.players.values()).filter(p => p.isAlive).length}`
-          ),
-          // Player position debugging
-          ...Array.from(game.players.values()).map(player =>
-            createElement(
-              "p",
-              { key: player.id, style: "font-size: 12px; margin: 2px 0;" },
-              `${player.id}: (${player.x}, ${player.y}) ${player.id === currentPlayerId ? '(YOU)' : ''}`
-            )
-          ),
-          // Connection info
-          createElement(
-            "p",
-            {},
-            `Lobby ID: ${lobbyId || 'None'}`
-          ),
-          createElement(
-            "p",
-            {},
-            `Current Player: ${currentPlayerId || 'None'}`
-          ),
-        ]),
-        createElement(
-          "button",
-          {
-            className: "back-button",
-            onclick: goBack,
-          },
-          "Back to Menu"
-        ),
-        // Manual sync button for debugging
-        createElement(
-          "button",
-          {
-            className: "sync-button",
-            style: "margin-left: 10px; background: #4CAF50; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer;",
-            onclick: () => {
-              if (eventSource && eventSource.readyState === EventSource.OPEN) {
-                console.log('Manual sync requested - sending current position');
-                const currentPlayer = game.players.get(currentPlayerId);
-                if (currentPlayer) {
-                  sendPlayerMoveHTTP(currentPlayer.x, currentPlayer.y);
-                }
-              } else {
-                console.log('Cannot sync: Real-time connection not available');
-              }
-            },
-          },
-          "🔄 Manual Sync"
-        ),
-        createElement(
-          "button",
-          {
-            className: "chat-toggle-btn",
-            onclick: () => {
-              window.ClientChats.toggleChat()
-            },
-          },
-          "💬 Chat"
-        ),
         window.ClientChats.renderChatPopup(),
       ]);
     }
@@ -989,6 +970,44 @@
     // Add keyboard controls
     document.addEventListener("keydown", (event) => {
       const key = event.key.toLowerCase();
+      
+      // ESC key to toggle pause menu
+      if (key === "escape") {
+        event.preventDefault();
+        togglePauseMenu();
+        return;
+      }
+      
+      // U key to toggle chat
+      if (key === "u") {
+        event.preventDefault();
+        window.ClientChats.toggleChat();
+        return;
+      }
+
+      // Menu navigation when pause menu is open
+      const pauseMenu = document.getElementById('pause-menu');
+      if (pauseMenu && !pauseMenu.classList.contains('hidden')) {
+        if (key === "w" || key === "arrowup") {
+          event.preventDefault();
+          currentMenuOption = Math.max(0, currentMenuOption - 1);
+          updateMenuArrow();
+          return;
+        }
+        if (key === "s" || key === "arrowdown") {
+          event.preventDefault();
+          currentMenuOption = Math.min(menuOptions.length - 1, currentMenuOption + 1);
+          updateMenuArrow();
+          return;
+        }
+        if (key === "enter" || key === " ") {
+          event.preventDefault();
+          executeMenuOption();
+          return;
+        }
+        // Prevent game controls when menu is open
+        return;
+      }
 
       // Get current player info from lobby
 

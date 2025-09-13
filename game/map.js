@@ -159,9 +159,8 @@ export class GameMap {
         
         this.players.set(playerId, player);
         
-        // Set the player tile in the array
-        const playerTile = playerId === 'player1' ? TILE_TYPES.PLAYER1 : TILE_TYPES.PLAYER2;
-        this.tiles[y][x] = playerTile;
+        // Do not modify the tile grid for players – keep players separate
+        // Rendering will overlay player sprites based on game.players positions
         
         return player;
     }
@@ -178,16 +177,14 @@ export class GameMap {
         
         // Check if new position is within bounds and walkable
         if (this.isWithinBounds(newX, newY) && this.isWalkable(newX, newY)) {
-            // Clear the old position in the array
-            this.tiles[player.y][player.x] = TILE_TYPES.EMPTY;
+            // Do not modify the tile grid when players move. The map tiles
+            // represent terrain (walls/blocks/empty), not player presence.
             
             // Update player position
             player.x = newX;
             player.y = newY;
             
-            // Set the new position in the array
-            const playerTile = playerId === 'player1' ? TILE_TYPES.PLAYER1 : TILE_TYPES.PLAYER2;
-            this.tiles[newY][newX] = playerTile;
+            // Keep tile grid unchanged – players are rendered separately
             
             return true;
         }

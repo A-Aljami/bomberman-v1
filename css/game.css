@@ -1,8 +1,10 @@
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
 body {
   margin: 0;
   padding: 0;
   font-family: Arial, sans-serif;
-  background-color: #34495e;
+  background-color: #000000;
   color: white;
   display: flex;
   flex-direction: column;
@@ -17,7 +19,7 @@ body {
 
 .map-container {
   display: inline-block;
-  background: #2c3e50;
+  background: #000000;
   padding: 10px;
   border-radius: 5px;
   margin: 20px 0;
@@ -32,7 +34,6 @@ body {
 .map-tile {
   width: 65px;
   height: 65px;
-  border: 1px solid #34495e;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -67,27 +68,28 @@ body {
 }
 
 .tile-empty {
-  background-color: #95a5a6;
+  background-color: #4a7c59;
 }
 .tile-wall {
-  background-color: #7f8c8d;
+  background-image: url("../game/assets/wall2.png");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 .tile-block {
-  background-color: #e67e22;
+  background-image: url("../game/assets/bloks2.png");
+  background-size: 102% 102%;
+  background-position: -1px -1px;
+  background-repeat: no-repeat;
 }
 .tile-bomb {
   background-image: url("../game/assets/bomb.webp");
-  background-size: cover;
+  background-size: 50px 50px;
   background-position: center;
-  background-color: #e74c3c;
+  background-repeat: no-repeat;
+  background-color: transparent;
   animation: bomb-pulse 1s infinite;
-  font-size: 20px;
   z-index: 100;
-  position: relative;
-  border: 2px solid #c0392b;
-  min-width: 65px;
-  min-height: 65px;
-  overflow: visible;
 }
 
 @keyframes bomb-pulse {
@@ -115,6 +117,8 @@ body {
   color: white;
   font-weight: bold;
   text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
+  z-index: 100 !important;
+  position: relative !important;
 }
 .tile-player2 {
   background-image: url("../game/players/player2.jpg");
@@ -123,6 +127,96 @@ body {
   color: white;
   font-weight: bold;
   text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
+  z-index: 100 !important;
+  position: relative !important;
+}
+
+/* Player 3 and 4 styles */
+.tile-player3 {
+  background-image: url("../game/players/player3.jpg");
+  background-size: cover;
+  background-position: center;
+  color: white;
+  font-weight: bold;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
+  z-index: 100 !important;
+  position: relative !important;
+}
+
+.tile-player4 {
+  background-image: url("../game/players/player4.png");
+  background-size: cover;
+  background-position: center;
+  color: white;
+  font-weight: bold;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
+  z-index: 100 !important;
+  position: relative !important;
+}
+
+/* Universal player tile styling - VERY BROAD to catch ALL player formats */
+.map-tile[class*="player"],
+[class*="player"] {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: url("../game/players/player1.webp") !important;
+  background-size: cover !important;
+  background-position: center !important;
+  z-index: 1000 !important;
+  position: relative !important;
+  border-color: transparent !important; /* avoid grid border covering player */
+}
+
+/* Force override ANY tile that contains "player" in its class */
+div[class*="player"] {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: url("../game/players/player1.webp") !important;
+  background-size: cover !important;
+  background-position: center !important;
+  z-index: 1000 !important;
+  position: relative !important;
+}
+
+/* Ensure player image overlays borders/grid using a pseudo-element */
+.map-tile[class*="player"]::after,
+div[class*="player"]::after {
+  content: "";
+  position: absolute;
+  top: -1px; /* extend over the 1px grid border */
+  left: -1px;
+  right: -1px;
+  bottom: -1px;
+  background-image: inherit;
+  background-size: inherit;
+  background-position: inherit;
+  background-repeat: no-repeat;
+  z-index: 1001; /* above everything */
+  pointer-events: none;
+}
+
+/* Specific player avatar styling */
+.map-tile.tile-player1, .tile-player1 {
+  background-image: url("../game/players/player1.webp") !important;
+}
+
+.map-tile.tile-player2, .tile-player2 {
+  background-image: url("../game/players/player2.jpg") !important;
+}
+
+.map-tile.tile-player3, .tile-player3 {
+  background-image: url("../game/players/player3.jpg") !important;
+}
+
+.map-tile.tile-player4, .tile-player4 {
+  background-image: url("../game/players/player4.png") !important;
+}
+
+/* Spawn tiles (tile-1, tile-2, tile-3, tile-4) with grass background */
+.tile-1, .tile-2, .tile-3, .tile-4 {
+  background-color: #4a7c59;
+  z-index: 1;
+  position: relative;
 }
 
 .controls {
@@ -224,4 +318,163 @@ body {
 
 .real-time-status.disconnected {
   background: rgba(255, 0, 0, 0.8);
+}
+
+/* Settings Menu */
+.settings-menu {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  width: 40px;
+  height: 40px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  color: white;
+  background: rgba(0, 0, 0, 0.7);
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-radius: 8px;
+  z-index: 1001;
+  transition: all 0.3s ease;
+  font-family: 'Press Start 2P', monospace;
+  text-shadow: 2px 2px 0px #000000;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.settings-menu:hover {
+  background: rgba(255, 215, 0, 0.2);
+  border-color: #FFD700;
+  color: #FFD700;
+  transform: scale(1.1) rotate(45deg);
+  box-shadow: 0 4px 12px rgba(255, 215, 0, 0.4);
+}
+
+.settings-menu:active {
+  transform: scale(0.95) rotate(90deg);
+}
+
+/* Pause Menu Overlay - Home Page Style */
+.pause-menu {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  animation: fadeIn 0.3s ease-in-out;
+}
+
+.pause-menu.hidden {
+  display: none;
+}
+
+.pause-menu-content {
+  background: transparent;
+  padding: 40px;
+  text-align: center;
+  position: relative;
+  animation: slideIn 0.3s ease-out;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 600px;
+}
+
+/* Menu Title - Bomberman Style */
+.menu-title {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 48px;
+  color: #FFD700;
+  text-shadow: 
+    4px 4px 0px #8B0000,
+    8px 8px 0px #000000;
+  letter-spacing: 4px;
+  margin: 0 0 60px 0;
+  font-weight: normal;
+  margin-left: 50px;
+}
+
+/* Menu Options Container */
+.menu-options {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 30px;
+  position: relative;
+  width: 100%;
+}
+
+/* Menu Option Items */
+.menu-option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 24px;
+  cursor: pointer;
+  padding: 10px 20px;
+  transition: all 0.2s ease;
+  letter-spacing: 2px;
+  background: transparent;
+  border: none;
+  width: auto;
+}
+
+.menu-option:hover .option-text {
+  color: #FFD700;
+  transform: scale(1.1);
+}
+
+.menu-option:active {
+  transform: scale(0.95);
+}
+
+/* Option Text */
+.option-text {
+  color: #FFFFFF;
+  text-shadow: 2px 2px 0px #000000;
+  transition: all 0.2s ease;
+}
+
+/* Option Arrow */
+.option-arrow {
+  color: #FFFFFF;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 24px;
+  text-shadow: 2px 2px 0px #000000;
+  animation: pointLeft 2s ease-in-out infinite;
+  visibility: hidden;
+  min-width: 30px;
+}
+
+@keyframes pointLeft {
+  0% { transform: translateX(0px); }
+  50% { transform: translateX(-10px); }
+  100% { transform: translateX(0px); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideIn {
+  from { 
+    opacity: 0;
+    transform: translateY(-50px) scale(0.9); 
+  }
+  to { 
+    opacity: 1;
+    transform: translateY(0) scale(1); 
+  }
 }

@@ -20,19 +20,41 @@
         }
         
         const app = createElement('div', { className: 'container' }, [
-            createElement('div', { className: 'background-image' }, [
-                createElement('img', { 
-                    src: './game/assets/start-menu-background.png',
-                    alt: 'Bomberman Start Menu Background',
-                    className: 'menu-bg'
+            createElement('div', { className: 'character-background character-left' }, [
+                createElement('img', {
+                    src: './game/assets/3d.png',
+                    alt: '3D Bomberman Character Left',
+                    className: 'character-3d'
                 })
             ]),
-            createElement('div', { className: 'content-overlay' }, [
-                createElement('h1', {}, 'Bomberman'),
-                createElement('button', { 
-                    className: 'eightbit-btn',
-                    onclick: startGame
-                }, 'Play')
+            createElement('div', { className: 'character-background character-right' }, [
+                createElement('img', {
+                    src: './game/assets/3d.png',
+                    alt: '3D Bomberman Character Right',
+                    className: 'character-3d'
+                })
+            ]),
+            createElement('div', { className: 'title-container' }, [
+                createElement('h1', { className: 'bomberman-title' }, [
+                    createElement('span', { className: 'bomber-text' }, 'BOMBER'),
+                    createElement('br'),
+                    createElement('span', { className: 'man-text' }, 'MAN'),
+                    createElement('span', { className: 'trademark' }, '™')
+                ])
+            ]),
+            createElement('div', { className: 'menu-container' }, [
+                createElement('div', { className: 'start-section' }, [
+                    createElement('span', { className: 'animated-arrow' }, '▶'),
+                    createElement('button', { 
+                        className: 'menu-button start-button',
+                        onclick: startGame
+                    }, 'START')
+                ])
+            ]),
+            createElement('div', { className: 'copyright' }, [
+                createElement('div', {}, '™ AND © 1987 HUDSON SOFT'),
+                createElement('div', {}, 'LICENSED BY'),
+                createElement('div', {}, 'NINTENDO OF AMERICA INC.')
             ])
         ]);
         
