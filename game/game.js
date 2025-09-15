@@ -72,12 +72,13 @@ export class BombermanGame {
     explodeBomb(bomb) {
         const { x, y, range } = bomb;
         
-        // Clear bomb tile
-        this.map.setTile(x, y, TILE_TYPES.EMPTY);
+        // Clear bomb tile and set explosion at bomb center
+        this.map.setTile(x, y, TILE_TYPES.EXPLOSION);
         
         // Track destroyed blocks and affected players
         const destroyedBlocks = [];
         const affectedPlayers = [];
+        const explosionTiles = [{x, y}]; // Track all explosion positions
         
         // Create explosion in 4 directions
         const directions = [
@@ -97,15 +98,21 @@ export class BombermanGame {
                     break; // Stop explosion at wall
                 }
                 
+                // Set explosion tile
+                this.map.setTile(explosionX, explosionY, TILE_TYPES.EXPLOSION);
+                explosionTiles.push({x: explosionX, y: explosionY});
+                
                 if (tile === TILE_TYPES.BLOCK) {
-                    this.map.setTile(explosionX, explosionY, TILE_TYPES.EMPTY);
                     destroyedBlocks.push({x: explosionX, y: explosionY});
                     
                     // Chance to spawn powerup
                     if (Math.random() < 0.2) {
                         const powerupType = Math.floor(Math.random() * 3);
                         const powerupTile = TILE_TYPES.POWERUP_BOMB + powerupType;
-                        this.map.setTile(explosionX, explosionY, powerupTile);
+                        // Set powerup after a short delay to show explosion first
+                        setTimeout(() => {
+                            this.map.setTile(explosionX, explosionY, powerupTile);
+                        }, 500);
                     }
                     break; // Stop explosion at block
                 }
@@ -117,6 +124,17 @@ export class BombermanGame {
                 }
             }
         });
+        
+        // Clear explosion tiles after 0.5 second
+        setTimeout(() => {
+            explosionTiles.forEach(pos => {
+                const currentTile = this.map.getTile(pos.x, pos.y);
+                if (currentTile === TILE_TYPES.EXPLOSION) {
+                    // Only clear if it's still an explosion (not overwritten by powerup)
+                    this.map.setTile(pos.x, pos.y, TILE_TYPES.EMPTY);
+                }
+            });
+        }, 500);
         
         // Notify server about bomb explosion if callback is set
         if (this.onBombExploded) {

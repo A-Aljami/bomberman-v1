@@ -337,8 +337,7 @@
             playerName: lobbyInfo?.playerName,
             time: Date.now(),
           }
-          ))
-          ;
+          ));
 
          gameWebSocket.send(JSON.stringify({
             type: "showMessages",
@@ -430,12 +429,30 @@
           console.log(`Bomb ${data.bombId} exploded at ${data.x}, ${data.y}`);
           gameMap.bombs.delete(data.bombId);
           
+          // Show explosion at bomb center
+          gameMap.setTile(data.x, data.y, TILE_TYPES.EXPLOSION);
+          
           // Update map tiles for destroyed blocks
           if (data.destroyedBlocks) {
             data.destroyedBlocks.forEach(block => {
               console.log(`Updating destroyed block at (${block.x}, ${block.y})`);
-              gameMap.setTile(block.x, block.y, TILE_TYPES.EMPTY);
+              gameMap.setTile(block.x, block.y, TILE_TYPES.EXPLOSION);
             });
+            
+            // Clear explosion tiles after 0.5 second and set to empty
+            setTimeout(() => {
+              gameMap.setTile(data.x, data.y, TILE_TYPES.EMPTY);
+              data.destroyedBlocks.forEach(block => {
+                gameMap.setTile(block.x, block.y, TILE_TYPES.EMPTY);
+              });
+              updateGame();
+            }, 500);
+          } else {
+            // Clear explosion at bomb center after 0.5 second
+            setTimeout(() => {
+              gameMap.setTile(data.x, data.y, TILE_TYPES.EMPTY);
+              updateGame();
+            }, 500);
           }
           
           // Update affected players
