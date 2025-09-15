@@ -273,6 +273,7 @@ ws.on('connection', (ws) => {
 
 // Handler functions
 function handleJoinLobby(ws, data) {
+    if (!data.playerId) return null;
     const lobby = getOrCreateLobby(data.lobbyId);
     
     if (lobby.players.length >= lobby.maxPlayers) {
@@ -303,6 +304,8 @@ function handleJoinLobby(ws, data) {
         avatar: data.avatar,
         ready: false
     };
+
+
     
     lobby.players.push(player);
     ws.lobbyId = data.lobbyId;
