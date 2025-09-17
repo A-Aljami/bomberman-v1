@@ -11,6 +11,10 @@ export class LobbySystem {
     this.selectedAvatar = "";
     this.currentLobby = null;
     this.showChat = false;
+    this.startTimer = false;
+    this.countdown = null;
+    this.LiveTimer = null;
+    this.counter = 10;
     this.avatars = [
       { id: "player1", src: "./game/players/player1.webp", name: "Player 1" },
       { id: "player2", src: "./game/players/player2.jpg", name: "Player 2" },
@@ -18,13 +22,11 @@ export class LobbySystem {
       { id: "player4", src: "./game/players/player4.png", name: "Player 4" },
     ];
     this.state = "setup"; // setup, lobby, game
-    
+
     ClientChats.render = this.render.bind(this);
     ClientChats.lobby = this;
     this.init();
-
   }
-
 
   init() {
     this.render();
@@ -67,6 +69,11 @@ export class LobbySystem {
       case "joined_lobby":
         this.currentLobby = data.lobby;
         this.state = "lobby";
+        this.counter = 10;
+        if (this.LiveTimer) clearTimeout(this.LiveTimer);
+        clearInterval(this.countdown);
+        this.counter = 10;
+        this.startTimer = false;
         this.render();
         break;
       case "lobby_update":
@@ -95,6 +102,9 @@ export class LobbySystem {
   }
 
   joinLobby() {
+    this.counter = 10;
+    this.startTimer = false;
+
     if (!this.playerName.trim()) {
       alert("Please enter your name");
       return;
@@ -143,7 +153,6 @@ export class LobbySystem {
     }, 500);
   }
 
-
   leaveLobby() {
     if (this.ws && this.currentLobby) {
       this.ws.send(
@@ -191,7 +200,6 @@ export class LobbySystem {
   }
 
   redirectToGame() {
-
     // Store lobby info in localStorage for the game to use
     /*
     localStorage.setItem(
@@ -290,15 +298,64 @@ export class LobbySystem {
   }
 
   showChatPopUp() {
-    if (ClientChats != null) {
+    if (ClientChats != null && !this.startTimer) {
       ClientChats.toggleChat();
     } else {
       console.warn("ClientChat not initialized yet.");
     }
   }
 
+  startCountdown() {
+    if (this.startTimer) return;
+    ClientChats.showChat = false;
+    this.startTimer = true;
+    this.currentLobby.status = "Starting...";
+    this.render();
+    this.counter = 10;
+
+    this.countdown = setInterval(() => {
+      if (
+        this.currentLobby.players.length <= 2
+      ) {
+        if (this.LiveTimer) clearTimeout(this.LiveTimer);
+        clearInterval(this.countdown);
+        this.counter = 10;
+        this.startTimer = false;
+        this.currentLobby.status = "Waiting for players...";
+        this.render();
+        return;
+      }
+
+      this.counter -= 1;
+      this.render();
+
+      if (this.counter <= 0 && this.startTimer) {
+        clearInterval(this.countdown);
+        this.startTimer = false;
+           this.ws.send(
+             JSON.stringify({
+               type: "player_ready",
+               playerId: this.playerId,
+               lobbyId: this.currentLobby.id,
+               ready: true,
+             })
+           );
+        this.startGame();
+      }
+    }, 1000);
+  }
+
   renderLobby() {
     if (!this.currentLobby) return createElement("div", {}, "Loading...");
+
+    if (this.currentLobby.players.length > 2 && !this.startTimer) {
+      if (this.currentLobby.players.length < 4) {
+        this.LiveTimer = setTimeout(() => this.startCountdown(), 20000);
+      } else {
+        if (this.LiveTimer) clearTimeout(this.LiveTimer);
+        this.startCountdown();
+      }
+    }
 
     localStorage.setItem(
       "bomberman_lobby",
@@ -326,7 +383,10 @@ export class LobbySystem {
           {},
           `Players: ${this.currentLobby.players.length}/${this.currentLobby.maxPlayers}`
         ),
-        createElement("p", {}, `Status: ${this.currentLobby.status}`),
+        this.startTimer
+          ? createElement("p", {}, `Starting game in: ${this.counter}`)
+          : null,
+        createElement("p", {}, `Status: ${!this.startTimer ? this.currentLobby.status : "Starting..."}`),
       ]),
       createElement("div", { className: "players-list" }, [
         createElement("h3", {}, "Players:"),
@@ -370,13 +430,12 @@ export class LobbySystem {
           createElement(
             "button",
             {
-              className: "start-btn",
-              style: "background-color: #4CAF50;",
+              className: this.startTimer ? "back-btn" : "join-btn",
               onclick: () => {
                 this.showChatPopUp();
               },
             },
-            "Chat"
+            "Chats"
           ),
           createElement(
             "button",

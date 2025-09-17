@@ -125,12 +125,12 @@ const lobbies = new Map();
 function getOrCreateLobby(lobbyId) {
     if (!lobbies.has(lobbyId)) {
         lobbies.set(lobbyId, {
-            id: lobbyId,
-            name: `Lobby ${lobbyId}`,
-            players: [],
-            maxPlayers: 4,
-            status: 'waiting',
-            gameState: null
+          id: lobbyId,
+          name: `Lobby ${lobbyId}`,
+          players: [],
+          maxPlayers: 4,
+          status: "Waiting for players...",
+          gameState: null,
         });
     }
     return lobbies.get(lobbyId);
@@ -376,10 +376,12 @@ function handleStartGame(ws, data) {
     }
     
     if (!lobby.players.every(p => p.ready)) {
+        /*
         ws.send(JSON.stringify({
             type: 'error',
             message: 'All players must be ready'
         }));
+        */
         return;
     }
     
