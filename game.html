@@ -461,11 +461,14 @@
           // Update affected players
           if (data.affectedPlayers) {
             data.affectedPlayers.forEach(affected => {
-              const player = game.players.get(affected.playerId);
-              if (player) {
-                console.log(`Player ${affected.playerId} was affected by explosion`);
-                // The player damage is already handled locally, just update display
-              }
+                const player = game.players.get(affected.playerId);
+                if (player) {
+                    console.log(`Player ${affected.playerId} was affected by explosion`);
+                    // Show damage feedback if it's the current player
+                    if (affected.playerId === currentPlayerId) {
+                        showPlayerDamageFeedback(affected.playerId);
+                    }
+                }
             });
           }
           
@@ -748,7 +751,18 @@
       }
     }
 
-    // Handle player reconnection and restore position
+    // Show feedback when player takes damage
+function showPlayerDamageFeedback(playerId) {
+    const playerElements = document.querySelectorAll(`.tile-${playerId}`);
+    playerElements.forEach(element => {
+        element.classList.add('player-damaged');
+        setTimeout(() => {
+            element.classList.remove('player-damaged');
+        }, 1000);
+    });
+}
+
+// Handle player reconnection and restore position
     function handlePlayerReconnection() {
       const currentPlayer = game.players.get(currentPlayerId);
       if (currentPlayer) {

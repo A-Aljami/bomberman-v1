@@ -494,3 +494,77 @@ div[class*="player"]::after {
     transform: translateY(0) scale(1); 
   }
 }
+
+.player-damaged {
+    animation: damage-flash 0.2s ease-in-out 5;
+    filter: brightness(1.5) contrast(1.2);
+}
+
+@keyframes damage-flash {
+    0% { opacity: 1; }
+    50% { opacity: 0.3; }
+    100% { opacity: 1; }
+}
+
+/* Lives counter */
+.lives-counter {
+  position: fixed;
+  top: 20px;
+  left: 20px;
+  background: rgb(0, 0, 0, 0.8);
+  color: #ff6b6b;
+  padding: 10px 15px;
+  border-radius: 8px;
+  font-size: 18px;
+  font-weight: bold;
+  border: 2px solid #c0392b;
+  z-index: 1000;
+  box-shadow: 0 2px 10px rgb(0, 0, 0, 0.5);
+}
+
+.lives-counter .heart {
+    color: #e74c3c;
+    margin-right: 5px;
+}
+
+/* Damage Flash Effect */
+.damage-flash {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(255, 0, 0, 0.3);
+    z-index: 999;
+    pointer-events: none;
+    animation: damage-flash-effect 0.3s ease-out;
+}
+
+@keyframes damage-flash-effect {
+    0% { opacity: 0; }
+    50% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+/* Damage Text Indicator */
+.damage-indicator {
+    position: absolute;
+    color: #ff0000;
+    font-size: 24px;
+    font-weight: bold;
+    text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+    z-index: 1001;
+    pointer-events: none;
+    animation: damage-text-float 1s ease-out forwards;
+}
+
+@keyframes damage-text-float {
+    0% { 
+        opacity: 1; 
+        transform: translateY(0); 
+    }
+    100% { 
+        opacity: 0; 
+        transform: translateY(-50px); 
+    }
+}

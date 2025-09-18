@@ -49,9 +49,13 @@ export class Player {
     // Take damage
     takeDamage() {
         this.lives--;
+        console.log(`Player ${this.id} took damage! Lives: ${this.lives}`);
+        
         if (this.lives <= 0) {
             this.isAlive = false;
+            console.log(`💀 Player ${this.id} has been eliminated!`);
         }
+        
         return this.isAlive;
     }
     
@@ -82,4 +86,4 @@ export class Player {
             isAlive: this.isAlive
         };
     }
-} 
+}

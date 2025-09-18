@@ -116,16 +116,19 @@ export class BombermanGame {
                     }
                     break; // Stop explosion at block
                 }
-                
-                // Damage players in explosion
-                const playerDamaged = this.damagePlayersAt(explosionX, explosionY);
-                if (playerDamaged) {
-                    affectedPlayers.push({x: explosionX, y: explosionY, playerId: playerDamaged.id});
-                }
+            }
+        });
+
+        // NEW: Check for player damage on all explosion tiles immediately
+        const explosionId = `explosion_${bomb.id}_${Date.now()}`;
+        explosionTiles.forEach(pos => {
+            const playerDamaged = this.damagePlayersAt(pos.x, pos.y, explosionId);
+            if (playerDamaged) {
+                affectedPlayers.push({x: pos.x, y: pos.y, playerId: playerDamaged.id});
             }
         });
         
-        // Clear explosion tiles after 0.5 second
+        // Clear explosion tiles after 0.5 second (keep existing timing)
         setTimeout(() => {
             explosionTiles.forEach(pos => {
                 const currentTile = this.map.getTile(pos.x, pos.y);
@@ -143,10 +146,32 @@ export class BombermanGame {
     }
     
     // Damage players at position
-    damagePlayersAt(x, y) {
+    damagePlayersAt(x, y, explosionId = null) {
         for (const player of this.players.values()) {
             if (player.x === x && player.y === y && player.isAlive) {
+                // NEW: Prevent multiple damage from same explosion
+                if (explosionId) {
+                    if (!player.lastExplosionId) {
+                        player.lastExplosionId = new Set();
+                    }
+                    
+                    // Skip if already damaged by this explosion
+                    if (player.lastExplosionId.has(explosionId)) {
+                        continue;
+                    }
+                    
+                    // Mark this explosion as processed
+                    player.lastExplosionId.add(explosionId);
+                    
+                    // Clean up old explosion IDs (keep only last 10)
+                    if (player.lastExplosionId.size > 10) {
+                        const oldIds = Array.from(player.lastExplosionId).slice(0, -10);
+                        oldIds.forEach(id => player.lastExplosionId.delete(id));
+                    }
+                }
+                
                 player.takeDamage();
+                console.log(`💀 Player ${player.id} took damage! Lives remaining: ${player.lives}`);
                 return player; // Return the damaged player
             }
         }
@@ -190,4 +215,4 @@ export class BombermanGame {
             winner: this.winner ? this.winner.toJSON() : null
         };
     }
-} 
+}
