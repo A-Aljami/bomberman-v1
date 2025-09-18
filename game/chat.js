@@ -169,7 +169,7 @@ export class ClientChat {
                     this.socket.send(
                       JSON.stringify({
                         type: "message",
-                        lobbyId: this.lobbyInfo.lobbyId,
+                        lobbyId: this.lobbyInfo.lobbyId ,
                         playerID: this.lobbyInfo.playerId,
                         playerName: this.lobbyInfo.playerName,
                         message: msg,

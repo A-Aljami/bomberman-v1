@@ -136,6 +136,78 @@ function getOrCreateLobby(lobbyId) {
     return lobbies.get(lobbyId);
 }
 
+let liveTimer= null;
+let countdown = null;
+function handleTimer(ws,data) {
+  const lobby = lobbies.get(data.lobbyId);
+  if (!lobby) return;
+    console.table(lobby)
+  const numPlayers = lobby.players.length;
+
+  if (numPlayers == 3) {
+    liveTimer = setTimeout(() => {
+      startCountdown(ws, lobby, data);
+    }, 20000);
+  }else if (numPlayers == 4 ) {
+        if(liveTimer) clearTimeout(liveTimer);
+        startCountdown(ws, lobby, data);
+  }
+}
+
+
+function startCountdown(ws, lobby, data) {
+  if (lobby.startTimer) return; // prevent double start
+  lobby.startTimer = true;
+  lobby.counter = 10;
+  lobby.status = "Starting...";
+
+  // Broadcast updated status
+  //broadcastToLobby(lobby);
+
+  broadcastToLobby(lobby.id, {
+    type: "countdown_started",
+    lobby: lobby,
+  });
+   countdown = setInterval(() => {
+    // If players drop below 3, reset countdown
+    if (lobby.players.length <= 2) {
+      clearInterval(countdown);
+      clearTimeout(liveTimer);
+      lobby.startTimer = false;
+      lobby.counter = 10;
+      lobby.status = "Waiting for players...";
+       broadcastToLobby(lobby.id, {
+         type: "countdown_started",
+         lobby: lobby,
+       });
+        broadcastToLobby(lobby.id, {
+          type: "countdown_tick",
+          counter: lobby,
+        });
+      //broadcastLobby(lobby);
+      return;
+    }
+
+    lobby.counter -= 1;
+    broadcastToLobby(lobby.id, {
+        type: "countdown_tick",
+        counter: lobby,
+    });
+
+    //broadcastLobby(lobby);
+
+    if (lobby.counter <= 0) {
+      clearInterval(lobby.countdown);
+      lobby.startTimer = false;
+
+      lobby.players.forEach((p) => (p.ready = true));
+
+      handleStartGame(ws, data);
+    }
+    
+  }, 1000);
+}
+
 // Helper function to broadcast to lobby
 function broadcastToLobby(lobbyId, message, excludeWs = null) {
     console.log('📡 Broadcasting to lobby:', lobbyId, 'message type:', message.type);
@@ -320,7 +392,8 @@ function handleJoinLobby(ws, data) {
         type: 'lobby_update',
         lobby: lobby
     }, ws);
-    
+    console.log(data)
+    handleTimer(ws,data);
     console.log(`Player ${data.playerName} joined lobby ${data.lobbyId}`);
 }
 
@@ -341,8 +414,27 @@ function handleLeaveLobby(ws, data) {
             type: 'lobby_update',
             lobby: lobby
         });
+        
     }
+
     
+        if (lobby.players.length === 3) {
+            clearInterval(countdown);
+            clearTimeout(liveTimer);
+            lobby.startTimer = false;
+            lobby.counter = 10;
+            lobby.status = "Waiting for players...";
+            
+            // Restart the 20s delay before countdown
+            liveTimer = setTimeout(() => {
+                startCountdown(ws, lobby, data);
+            }, 20000);
+
+            broadcastToLobby(lobby.id, {
+                type: "countdown_reset",
+                lobby: lobby,
+            });
+    }
     console.log(`Player left lobby ${data.lobbyId}`);
 }
 

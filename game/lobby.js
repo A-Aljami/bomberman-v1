@@ -69,16 +69,13 @@ export class LobbySystem {
       case "joined_lobby":
         this.currentLobby = data.lobby;
         this.state = "lobby";
-        this.counter = 10;
-        if (this.LiveTimer) clearTimeout(this.LiveTimer);
-        clearInterval(this.countdown);
-        this.counter = 10;
-        this.startTimer = false;
+        this.startTimer = data.lobby.startTimer ?? false;
+        this.counter = data.lobby.counter ?? 10;
         this.render();
         break;
       case "lobby_update":
         this.currentLobby = data.lobby;
-        this.render();
+         this.render();
         break;
       case "game_start":
         this.currentLobby = data.lobby;
@@ -95,6 +92,22 @@ export class LobbySystem {
       case "showMessages":
         ClientChats.addMessageToChat(data.data);
         break;
+      case "countdown_started":
+          this.startTimer = data.lobby.startTimer;
+          if(this.startTimer){
+            ClientChats.showChat = false;
+          }
+          this.render();
+          break;
+      case "countdown_reset":
+          this.startTimer = data.lobby.startTimer;
+          this.counter = data.lobby.counter;
+          this.render();
+          break;
+      case "countdown_tick":
+          this.counter = data.counter.counter;
+          this.render();
+          break;
       case "error":
         alert(data.message);
         break;
@@ -102,8 +115,7 @@ export class LobbySystem {
   }
 
   joinLobby() {
-    this.counter = 10;
-    this.startTimer = false;
+
 
     if (!this.playerName.trim()) {
       alert("Please enter your name");
@@ -167,6 +179,7 @@ export class LobbySystem {
     this.state = "setup";
     this.currentLobby = null;
     this.playerId = null;
+    this.startTimer = false;
     this.render();
   }
 
@@ -307,7 +320,7 @@ export class LobbySystem {
 
   startCountdown() {
     if (this.startTimer) return;
-    ClientChats.showChat = false;
+    
     this.startTimer = true;
     this.currentLobby.status = "Starting...";
     this.render();
@@ -348,15 +361,7 @@ export class LobbySystem {
   renderLobby() {
     if (!this.currentLobby) return createElement("div", {}, "Loading...");
 
-    if (this.currentLobby.players.length > 2 && !this.startTimer) {
-      if (this.currentLobby.players.length < 4) {
-        this.LiveTimer = setTimeout(() => this.startCountdown(), 20000);
-      } else {
-        if (this.LiveTimer) clearTimeout(this.LiveTimer);
-        this.startCountdown();
-      }
-    }
-
+  
     localStorage.setItem(
       "bomberman_lobby",
       JSON.stringify({
