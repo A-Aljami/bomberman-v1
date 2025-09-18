@@ -323,26 +323,29 @@
         
           gameWebSocket.send(JSON.stringify({
             type: "leave_lobby",
-                lobbyId: lobbyInfo.lobbyId,
-            playerID: lobbyInfo?.playerId || currentPlayerId,
+            lobbyId: lobbyInfo.lobbyId,
+            playerId: lobbyInfo?.playerId || currentPlayerId,
             playerName: lobbyInfo?.playerName ,
+            avatar: lobbyInfo?.selectedAvatar,
             time: Date.now(),
           }
-          ))
+          ));
+          
           
         gameWebSocket.send(JSON.stringify({
             type: "join_lobby",
-            lobbyId: lobbyInfo.lobbyId,
-            playerID: lobbyInfo?.playerId || currentPlayerId,
+            lobbyId: "lobby1",
+            playerId: lobbyInfo?.playerId || currentPlayerId,
             playerName: lobbyInfo?.playerName,
+            avatar: lobbyInfo?.selectedAvatar,
             time: Date.now(),
           }
           ));
 
          gameWebSocket.send(JSON.stringify({
             type: "showMessages",
-            lobbyId: lobbyInfo.lobbyId,
-            playerID: lobbyInfo?.playerId || currentPlayerId,
+            lobbyId: "lobby1",
+            playerId: lobbyInfo?.playerId || currentPlayerId,
             playerName: lobbyInfo?.playerName,
             time: Date.now(),
           }));

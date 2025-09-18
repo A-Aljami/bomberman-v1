@@ -143,7 +143,6 @@ function handleTimer(ws,data) {
   if (!lobby) return;
     console.table(lobby)
   const numPlayers = lobby.players.length;
-
   if (numPlayers == 3) {
     liveTimer = setTimeout(() => {
       startCountdown(ws, lobby, data);
@@ -160,6 +159,7 @@ function startCountdown(ws, lobby, data) {
   lobby.startTimer = true;
   lobby.counter = 10;
   lobby.status = "Starting...";
+  
 
   // Broadcast updated status
   //broadcastToLobby(lobby);
@@ -185,6 +185,12 @@ function startCountdown(ws, lobby, data) {
           counter: lobby,
         });
       //broadcastLobby(lobby);
+      return;
+    }
+
+    if (lobby.status === "in_game") {
+      clearInterval(countdown);
+      lobby.startTimer = false;
       return;
     }
 

@@ -51,7 +51,7 @@ export class ClientChat {
                   style: `
                     font-weight: 600;
                     color: ${
-                      this.lobbyInfo.playerId === msg.playerID
+                      this.lobbyInfo.playerName === msg.playerName
                         ? "#4CAF50 "
                         : "red"
                     };
