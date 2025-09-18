@@ -464,8 +464,13 @@
                 const player = game.players.get(affected.playerId);
                 if (player) {
                     console.log(`Player ${affected.playerId} was affected by explosion`);
+
+                    // Decrement lives for affected player
+                    player.takeDamage();
+
                     // Show damage feedback if it's the current player
                     if (affected.playerId === currentPlayerId) {
+                      console.log(`💔 Player ${affected.playerId} took damage!`);
                         showPlayerDamageFeedback(affected.playerId);
                     }
                 }
@@ -752,15 +757,86 @@
     }
 
     // Show feedback when player takes damage
-function showPlayerDamageFeedback(playerId) {
-    const playerElements = document.querySelectorAll(`.tile-${playerId}`);
-    playerElements.forEach(element => {
-        element.classList.add('player-damaged');
+    function showPlayerDamageFeedback(playerId) {
+      console.log(`🩸 Showing damage feedback for player ${playerId}`)
+
+      // show flash
+      showDamageFlash();
+
+      // update live counter
+      updateLivesCounter();
+
+        const playerElements = document.querySelectorAll(`.tile-${playerId}`);
+        playerElements.forEach(element => {
+            element.classList.add('player-damaged');
+            setTimeout(() => {
+                element.classList.remove('player-damaged');
+            }, 1000);
+        });
+    }
+
+    // Show full screen damage flash effect
+    function showDamageFlash() {
+      // Remove any existing flash
+      const existingFlash = document.getElementById('damage-flash');
+      if (existingFlash) {
+        existingFlash.remove();
+      }
+
+      // create flash overlay
+      const flashOverlay = document.createElement('div');
+      flashOverlay.className = 'damage-flash';
+      document.body.appendChild(flashOverlay);
+
+      // Remove after animation completes
+      setTimeout(() => {
+        if (flashOverlay.parentNode) {
+          flashOverlay.parentNode.removeChild(flashOverlay);
+        }
+      }, 500);
+    }
+
+    // update lives counter in player info
+    function updateLivesCounter() {
+      const currentPlayer = game.players.get(currentPlayerId);
+      const livesCounter = document.querySelector('.lives-counter');
+
+      if (currentPlayer && livesCounter) {
+        const lives = Math.max(0, currentPlayer.lives);
+        const hearts = '❤️'.repeat(lives);
+        const emptyHearts = '🤍'.repeat(Math.max(0, 3 - lives));
+
+        livesCounter.innerHTML = `
+          <span class="heart">${hearts}${emptyHearts}</span>
+          <span>Lives: ${lives}/3</span>
+        `;
+
+        // Add pulse animation
+        livesCounter.classList.add('damage-pulse');
         setTimeout(() => {
-            element.classList.remove('player-damaged');
-        }, 1000);
-    });
-}
+          livesCounter.classList.remove('damage-pulse');
+        }, 500);
+
+        console.log(`🩸 Lives counter updated: ${lives}/3`);
+      }
+    }
+
+    // Create lives counter element
+    function createLivesCounter() {
+      const currentPlayer = game.players.get(currentPlayerId);
+      const lives = currentPlayer ? Math.max(0, currentPlayer.lives) : 3;
+      const hearts = '❤️'.repeat(lives);
+      const emptyHearts = '🖤'.repeat(Math.max(0, 3 - lives));
+      
+      return createElement("div", { 
+          className: "lives-counter",
+          id: "lives-counter"
+      }, [
+          createElement("span", { className: "heart" }, hearts + emptyHearts),
+          createElement("span", {}, ` Lives: ${lives}/3`)
+      ]);
+    }
+
 
 // Handle player reconnection and restore position
     function handlePlayerReconnection() {
@@ -947,6 +1023,9 @@ function showPlayerDamageFeedback(playerId) {
     // Create the main game app
     function createGameApp() {
       return createElement("div", { className: "game-container" }, [
+        // Lives counter
+        createLivesCounter(),
+
         // Settings menu button
         createElement("div", {
           className: "settings-menu",
@@ -1097,6 +1176,11 @@ function showPlayerDamageFeedback(playerId) {
 
 
     });
+
+    // Make functions globally available for the game classes
+    window.showPlayerDamageFeedback = showPlayerDamageFeedback;
+    window.updateGame = updateGame;
+    window.currentPlayerId = currentPlayerId;
 
   </script>
 

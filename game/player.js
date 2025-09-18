@@ -56,6 +56,11 @@ export class Player {
             console.log(`💀 Player ${this.id} has been eliminated!`);
         }
         
+        // Trigger damage feedback if this is called from game context
+        if (typeof window !== 'undefined' && window.showPlayerDamageFeedback) {
+            window.showPlayerDamageFeedback(this.id);
+        }
+        
         return this.isAlive;
     }
     

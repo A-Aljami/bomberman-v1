@@ -170,8 +170,22 @@ export class BombermanGame {
                     }
                 }
                 
-                player.takeDamage();
+                // Apply damage
+                const wasAlive = player.takeDamage();
                 console.log(`💀 Player ${player.id} took damage! Lives remaining: ${player.lives}`);
+                
+                // NEW: Trigger immediate feedback for current player in browser context
+                if (typeof window !== 'undefined' && window.currentPlayerId === player.id) {
+                    setTimeout(() => {
+                        if (window.showPlayerDamageFeedback) {
+                            window.showPlayerDamageFeedback(player.id);
+                        }
+                        if (window.updateGame) {
+                            window.updateGame();
+                        }
+                    }, 50); // Slight delay to ensure UI updates
+                }
+                
                 return player; // Return the damaged player
             }
         }
