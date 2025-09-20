@@ -82,6 +82,7 @@
     
     // Create game instance (not just map)
     const game = new BombermanGame();
+      game.players = game.players;
     let gameMap = game.map; // Access the map from the game instance
     
     // Set up callback to notify server when bombs explode
@@ -160,6 +161,7 @@
 
     // Check if we have lobby information
     const lobbyInfo = localStorage.getItem('bomberman_lobby');
+    let currentLobby = null;
     let players = [];
     let currentPlayerId = null;
     let lobbyId = 'lobby1'; // Default lobby
@@ -230,7 +232,7 @@
               console.log(`Creating new player ${data.playerId}`);
               otherPlayer = new Player(data.playerId, data.x, data.y, `Player ${data.playerId.slice(-4)}`);
               game.players.set(data.playerId, otherPlayer);
-              gameMap.addPlayer(data.playerId, data.x, data.y, `Player ${data.playerId.slice(-4)}`);
+              //gameMap.addPlayer(data.playerId, data.x, data.y, `Player ${data.playerId.slice(-4)}`);
             } else {
               otherPlayer.x = data.x;
               otherPlayer.y = data.y;
@@ -326,7 +328,7 @@
             lobbyId: lobbyInfo.lobbyId,
             playerId: lobbyInfo?.playerId || currentPlayerId,
             playerName: lobbyInfo?.playerName ,
-            avatar: lobbyInfo?.selectedAvatar,
+            avatar: lobbyInfo?.playerAvatar,
             time: Date.now(),
           }
           ));
@@ -337,7 +339,7 @@
             lobbyId: "lobby1",
             playerId: lobbyInfo?.playerId || currentPlayerId,
             playerName: lobbyInfo?.playerName,
-            avatar: lobbyInfo?.selectedAvatar,
+            avatar: lobbyInfo?.playerAvatar,
             time: Date.now(),
           }
           ));
@@ -383,6 +385,11 @@
     function handleGameWebSocketMessage(data) {
       console.log('Game WebSocket message received:', data);
       switch (data.type) {
+       case "joined_lobby":
+        case "lobby_update":
+          currentLobby = data;
+          console.log("Lobby data is:", currentLobby);
+          break;
         case 'player_moved':
           // Update other player's position
           if (data.playerId !== currentPlayerId) {
@@ -492,6 +499,8 @@
           if (data.gameState && data.gameState.map) {
             loadServerMap(data.gameState.map);
           }
+          currentLobby= data;
+          console.log("Lobby data", currentLobby);
           break;
                 case 'message':
           console.log('Chat message received via WebSocket:', data.data);
@@ -526,7 +535,7 @@
             console.log(`Creating missing player ${serverPlayer.id} at (${serverPlayer.x}, ${serverPlayer.y})`);
             gamePlayer = new Player(serverPlayer.id, serverPlayer.x, serverPlayer.y, serverPlayer.name || `Player ${serverPlayer.id.slice(-4)}`);
             game.players.set(serverPlayer.id, gamePlayer);
-            gameMap.addPlayer(serverPlayer.id, serverPlayer.x, serverPlayer.y, serverPlayer.name || `Player ${serverPlayer.id.slice(-4)}`);
+            //gameMap.addPlayer(serverPlayer.id, serverPlayer.x, serverPlayer.y, serverPlayer.name || `Player ${serverPlayer.id.slice(-4)}`);
           }
 
           if (gamePlayer && serverPlayer.id !== currentPlayerId) {
@@ -613,7 +622,7 @@
     // Always ensure current player exists in the game
     if (!game.players.has(currentPlayerId)) {
       console.log('Adding current player to game:', currentPlayerId);
-      gameMap.addPlayer(currentPlayerId, startX, startY, `Player ${currentPlayerId.slice(-4)}`);
+      //gameMap.addPlayer(currentPlayerId, startX, startY, `Player ${currentPlayerId.slice(-4)}`);
       const currentPlayer = new Player(currentPlayerId, startX, startY, `Player ${currentPlayerId.slice(-4)}`);
       game.players.set(currentPlayerId, currentPlayer);
     }
@@ -950,6 +959,39 @@
       );
     }
 
+    function getPlayerAvatar(playerId) {
+        // First check current lobby data
+        if (currentLobby && currentLobby.lobby && currentLobby.lobby.players) {
+          const lobbyPlayer = currentLobby.lobby.players.find(p => p.id === playerId);
+          if (lobbyPlayer && lobbyPlayer.avatar) {
+            return lobbyPlayer.avatar;
+          }
+        }
+
+        // Fallback to localStorage for current player
+        if (playerId === currentPlayerId) {
+          const lobbyInfo = localStorage.getItem('bomberman_lobby');
+          if (lobbyInfo) {
+            try {
+              const lobby = JSON.parse(lobbyInfo);
+              if (lobby.playerAvatar) {
+                return lobby.playerAvatar;
+              }
+            } catch (e) {
+              console.error('Error parsing lobby info for avatar:', e);
+            }
+          }
+        }
+
+        // Check game player data
+        const gamePlayer = game.players.get(playerId);
+        if (gamePlayer && gamePlayer.avatar) {
+          return gamePlayer.avatar;
+        }
+
+        return null; // No avatar found
+      }
+
     // Create map with players as tiles
     function createMapWithPlayers() {
       console.log("Rendering map...");
@@ -985,28 +1027,26 @@
           let displayClass = getTileClass(tile);
           let displaySymbol = getTileSymbol(tile);
 
-          if (bombAtPosition) {
+            if (bombAtPosition) {
             displayClass = 'tile-bomb';
-            displaySymbol = ''; // No symbol needed when using image
-            console.log(`Setting bomb display - Class: ${displayClass}, Symbol: "${displaySymbol}"`);
+            displaySymbol = '';
+            console.log(`Setting bomb display - Class: ${displayClass}`);
           } else if (playerAtPosition) {
-            displayClass = `tile-${playerAtPosition.id}`;
-            displaySymbol = ''; // No symbol needed - show player image only
+            const playerAvatar = getPlayerAvatar(playerAtPosition.id);
+            if (playerAvatar) {
+              displayClass = `tile-${playerAvatar}`;
+              displaySymbol = '';
+              console.log(`Player ${playerAtPosition.id} using avatar: ${playerAvatar}`);
+            } 
           }
 
           // Check if this is a spawn position and add spawn class ONLY if no player is present
-          let spawnClass = '';
-          if (!playerAtPosition) {
-            if (x === 1 && y === 1) spawnClass = ' tile-1'; // Top-left spawn
-            else if (x === 13 && y === 1) spawnClass = ' tile-2'; // Top-right spawn  
-            else if (x === 1 && y === 11) spawnClass = ' tile-3'; // Bottom-left spawn
-            else if (x === 13 && y === 11) spawnClass = ' tile-4'; // Bottom-right spawn
-          }
+       
 
           const tileElement = createElement(
             "div",
             {
-              className: `map-tile ${displayClass}${spawnClass}`,
+              className: `map-tile ${displayClass}`,
               title: `Position: ${x},${y} | Type: ${tile}`,
             },
             displaySymbol
@@ -1091,12 +1131,6 @@
         return;
       }
       
-      // U key to toggle chat
-      if (key === "u") {
-        event.preventDefault();
-        window.ClientChats.toggleChat();
-        return;
-      }
 
       // Menu navigation when pause menu is open
       const pauseMenu = document.getElementById('pause-menu');

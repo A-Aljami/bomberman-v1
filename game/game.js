@@ -10,7 +10,7 @@ export class BombermanGame {
         this.fps = 60;
         this.frameTime = 1000 / this.fps;
         
-        this.initPlayers();
+        //this.initPlayers();
     }
     
     // Initialize players in corners
@@ -53,7 +53,7 @@ export class BombermanGame {
     // Update game state
     update(deltaTime) {
         this.updateBombs(deltaTime);
-        this.checkGameEnd();
+        if(this.players.size>0)this.checkGameEnd();
     }
     
     // Update bomb timers and explosions
@@ -195,7 +195,6 @@ export class BombermanGame {
     // Check if game should end
     checkGameEnd() {
         const alivePlayers = Array.from(this.players.values()).filter(p => p.isAlive);
-        
         if (alivePlayers.length <= 1) {
             this.gameState = 'finished';
             this.winner = alivePlayers[0] || null;
@@ -214,6 +213,7 @@ export class BombermanGame {
     // Place bomb for player
     placeBomb(playerId) {
         const player = this.players.get(playerId);
+        console.log("state: ", this.gameState);
         if (player && player.isAlive && this.gameState === 'playing') {
             return player.placeBomb(this.map, TILE_TYPES);
         }

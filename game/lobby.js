@@ -39,7 +39,7 @@ export class LobbySystem {
         this.handleGameInput(e);
       }
 
-      if (e.key.toLocaleLowerCase() === "c") {
+      if (e.key.toLocaleLowerCase() === "tab") {
         this.showChatPopUp();
       }
     });
