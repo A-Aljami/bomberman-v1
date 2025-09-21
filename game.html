@@ -31,6 +31,97 @@
       window.location.href = "/";
     }
 
+    // Go back to lobby
+    function goBackToLobby() {
+      window.location.href = "/lobby";
+    }
+
+    // Show win popup
+    function showWinPopup(winner) {
+      console.log(`🎉 Player ${winner.nickname || winner.id} won the game!`);
+      
+      const winPopup = document.getElementById('win-popup');
+      const winnerName = document.getElementById('winner-name');
+      
+      console.log('Win popup elements:', { winPopup: !!winPopup, winnerName: !!winnerName });
+      
+      if (winPopup && winnerName) {
+        // Set winner name
+        const displayName = winner.nickname || `Player ${winner.id.slice(-4)}`;
+        winnerName.textContent = displayName;
+        console.log('Set winner name to:', displayName);
+        
+        // Show popup
+        winPopup.classList.remove('hidden');
+        console.log('Win popup shown');
+        
+        // Create confetti effect
+        createConfetti();
+        
+        // Play victory sound
+        playVictorySound();
+      } else {
+        console.error('Win popup elements not found!', { winPopup, winnerName });
+      }
+    }
+
+    // Hide win popup
+    function hideWinPopup() {
+      const winPopup = document.getElementById('win-popup');
+      if (winPopup) {
+        winPopup.classList.add('hidden');
+      }
+    }
+
+    // Create confetti effect
+    function createConfetti() {
+      const winPopup = document.getElementById('win-popup');
+      if (!winPopup) return;
+      
+      // Create confetti elements
+      for (let i = 0; i < 50; i++) {
+        const confetti = document.createElement('div');
+        confetti.className = 'confetti';
+        confetti.style.left = Math.random() * 100 + '%';
+        confetti.style.animationDelay = Math.random() * 3 + 's';
+        confetti.style.animationDuration = (Math.random() * 3 + 2) + 's';
+        winPopup.appendChild(confetti);
+        
+        // Remove confetti after animation
+        setTimeout(() => {
+          if (confetti.parentNode) {
+            confetti.parentNode.removeChild(confetti);
+          }
+        }, 5000);
+      }
+    }
+
+    // Play victory sound
+    function playVictorySound() {
+      try {
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const oscillator = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
+        
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+        
+        // Play a victory melody
+        oscillator.frequency.setValueAtTime(523.25, audioContext.currentTime); // C5
+        oscillator.frequency.setValueAtTime(659.25, audioContext.currentTime + 0.2); // E5
+        oscillator.frequency.setValueAtTime(783.99, audioContext.currentTime + 0.4); // G5
+        oscillator.frequency.setValueAtTime(1046.50, audioContext.currentTime + 0.6); // C6
+        
+        gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 1);
+        
+        oscillator.start(audioContext.currentTime);
+        oscillator.stop(audioContext.currentTime + 1);
+      } catch (error) {
+        console.log('Could not play victory sound:', error);
+      }
+    }
+
     // Toggle pause menu
     function togglePauseMenu() {
       const pauseMenu = document.getElementById('pause-menu');
@@ -465,21 +556,42 @@
             }, 500);
           }
           
-          // Update affected players
+          // Update affected players (process damage correctly)
           if (data.affectedPlayers) {
+            console.log('🔍 Processing affectedPlayers:', data.affectedPlayers);
             data.affectedPlayers.forEach(affected => {
-                const player = game.players.get(affected.playerId);
+                console.log('🔍 Processing affected player:', affected);
+                
+                // Check if affected has playerId, if not, find player by position
+                let player = null;
+                if (affected.playerId) {
+                    player = game.players.get(affected.playerId);
+                } else {
+                    // Find player by position if no playerId provided
+                    for (const p of game.players.values()) {
+                        if (p.x === affected.x && p.y === affected.y && p.isAlive) {
+                            player = p;
+                            break;
+                        }
+                    }
+                }
+                
                 if (player) {
-                    console.log(`Player ${affected.playerId} was affected by explosion`);
+                    console.log(`Player ${player.id} was affected by explosion at (${affected.x}, ${affected.y})`);
 
-                    // Decrement lives for affected player
-                    player.takeDamage();
+                    // Apply damage to the player
+                    const wasAlive = player.takeDamage();
+                    console.log(`💔 Player ${player.id} took damage! Lives remaining: ${player.lives}, Still alive: ${wasAlive}`);
 
                     // Show damage feedback if it's the current player
-                    if (affected.playerId === currentPlayerId) {
-                      console.log(`💔 Player ${affected.playerId} took damage!`);
-                        showPlayerDamageFeedback(affected.playerId);
+                    if (player.id === currentPlayerId) {
+                        showPlayerDamageFeedback(player.id);
                     }
+
+                    // Update the game display to reflect changes
+                    updateGame();
+                } else {
+                    console.warn(`No player found at position (${affected.x}, ${affected.y})`);
                 }
             });
           }
@@ -542,7 +654,8 @@
             // Only update other players' positions to avoid conflicts
             gamePlayer.x = serverPlayer.x;
             gamePlayer.y = serverPlayer.y;
-            gamePlayer.isAlive = serverPlayer.isAlive;
+            // NOTE: Don't sync isAlive status to prevent server interference
+            // gamePlayer.isAlive = serverPlayer.isAlive;
             console.log(`Synced player ${serverPlayer.id} to position (${serverPlayer.x}, ${serverPlayer.y})`);
           }
         });
@@ -1102,6 +1215,27 @@
             ])
           ])
         ]),
+        // Win popup overlay
+        createElement("div", {
+          id: "win-popup",
+          className: "win-popup hidden"
+        }, [
+          createElement("div", { className: "win-popup-content" }, [
+            createElement("h1", { className: "win-title" }, "VICTORY!"),
+            createElement("h2", { className: "winner-name", id: "winner-name" }, ""),
+            createElement("p", { className: "win-message" }, "Congratulations! You are the last player standing!"),
+            createElement("div", { className: "win-buttons" }, [
+              createElement("button", {
+                className: "win-button lobby-button",
+                onclick: goBackToLobby
+              }, "BACK TO LOBBY"),
+              createElement("button", {
+                className: "win-button",
+                onclick: goBack
+              }, "MAIN MENU")
+            ])
+          ])
+        ]),
         window.ClientChats.renderChatPopup(),
       ]);
     }
@@ -1215,6 +1349,43 @@
     window.showPlayerDamageFeedback = showPlayerDamageFeedback;
     window.updateGame = updateGame;
     window.currentPlayerId = currentPlayerId;
+    window.showWinPopup = showWinPopup;
+
+    // Client-side win detection (very conservative, doesn't modify game state)
+    let winnerAlreadyShown = false; // Prevent multiple popups
+    
+    function checkForWinner() {
+      if (!game || !game.players || winnerAlreadyShown) return;
+      
+      const allPlayers = Array.from(game.players.values());
+      const alivePlayers = allPlayers.filter(p => p.isAlive && p.lives > 0);
+      const totalPlayers = allPlayers.length;
+      
+      console.log(`Win check: ${alivePlayers.length} alive out of ${totalPlayers} total players`);
+      console.log('Player states:', allPlayers.map(p => `${p.nickname || p.id}: lives=${p.lives}, alive=${p.isAlive}`));
+      
+      // Only show win popup if:
+      // 1. Exactly one player is alive
+      // 2. There were multiple players to begin with (at least 2)
+      // 3. Game state is still 'playing' (not already finished)
+      // 4. Haven't already shown a winner
+      if (alivePlayers.length === 1 && totalPlayers >= 2 && game.gameState === 'playing') {
+        const winner = alivePlayers[0];
+        console.log(`🎉 Client detected winner: ${winner.nickname || winner.id}`);
+        
+        // Mark that we've shown the winner (don't modify game state)
+        winnerAlreadyShown = true;
+        
+        // Show win popup after a short delay
+        setTimeout(() => {
+          console.log('Showing win popup for winner:', winner);
+          showWinPopup(winner);
+        }, 1500); // 1.5 second delay to let explosions finish
+      }
+    }
+
+    // Check for winner periodically (every 2 seconds for better responsiveness)
+    setInterval(checkForWinner, 2000);
 
   </script>
 

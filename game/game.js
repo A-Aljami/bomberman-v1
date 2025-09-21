@@ -53,7 +53,8 @@ export class BombermanGame {
     // Update game state
     update(deltaTime) {
         this.updateBombs(deltaTime);
-        if(this.players.size>0)this.checkGameEnd();
+        // Note: checkGameEnd() removed to prevent interference with bomb placement
+        // Win detection is now handled by the client-side popup system
     }
     
     // Update bomb timers and explosions
@@ -145,61 +146,20 @@ export class BombermanGame {
         }
     }
     
-    // Damage players at position
+    // Damage players at position (detect affected players for server notification)
     damagePlayersAt(x, y, explosionId = null) {
+        // Find affected players but don't damage them here
+        // Damage is now processed when server sends bomb_exploded with affectedPlayers
         for (const player of this.players.values()) {
             if (player.x === x && player.y === y && player.isAlive) {
-                // NEW: Prevent multiple damage from same explosion
-                if (explosionId) {
-                    if (!player.lastExplosionId) {
-                        player.lastExplosionId = new Set();
-                    }
-                    
-                    // Skip if already damaged by this explosion
-                    if (player.lastExplosionId.has(explosionId)) {
-                        continue;
-                    }
-                    
-                    // Mark this explosion as processed
-                    player.lastExplosionId.add(explosionId);
-                    
-                    // Clean up old explosion IDs (keep only last 10)
-                    if (player.lastExplosionId.size > 10) {
-                        const oldIds = Array.from(player.lastExplosionId).slice(0, -10);
-                        oldIds.forEach(id => player.lastExplosionId.delete(id));
-                    }
-                }
-                
-                // Apply damage
-                const wasAlive = player.takeDamage();
-                console.log(`💀 Player ${player.id} took damage! Lives remaining: ${player.lives}`);
-                
-                // NEW: Trigger immediate feedback for current player in browser context
-                if (typeof window !== 'undefined' && window.currentPlayerId === player.id) {
-                    setTimeout(() => {
-                        if (window.showPlayerDamageFeedback) {
-                            window.showPlayerDamageFeedback(player.id);
-                        }
-                        if (window.updateGame) {
-                            window.updateGame();
-                        }
-                    }, 50); // Slight delay to ensure UI updates
-                }
-                
-                return player; // Return the damaged player
+                console.log(`💥 Player ${player.id} affected by explosion at (${x}, ${y}) - will be processed by server data`);
+                return player; // Return the player object so it can be used in affectedPlayers
             }
         }
-        return null; // No player was damaged
+        return null; // No player affected at this position
     }
     
-    // Check if game should end
-    checkGameEnd() {
-        const alivePlayers = Array.from(this.players.values()).filter(p => p.isAlive);
-        if (alivePlayers.length <= 1) {
-            this.gameState = 'finished';
-            this.winner = alivePlayers[0] || null;
-        }
-    }
+    // NOTE: checkGameEnd() method removed - win detection now handled client-side only
     
     // Move player
     movePlayer(playerId, dx, dy) {
