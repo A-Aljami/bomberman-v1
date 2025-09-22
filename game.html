@@ -223,11 +223,32 @@
       }
     }
 
+    // Sync map updates from server
+    async function syncMapUpdates() {
+      try {
+        const response = await fetch('/api/updated-map');
+        if (response.ok) {
+          const mapData = await response.json();
+          if (mapData.map) {
+            // Update local map with server's current state
+            gameMap.tiles = mapData.map;
+            console.log('🗺️ Map synced with server updates');
+            updateGame();
+          }
+        }
+      } catch (error) {
+        console.log('Map sync error (non-critical):', error.message);
+      }
+    }
+
     // Start the game so bombs can be placed
     game.startGame();
 
     // Load the shared map after game initialization
     loadSharedMap();
+
+    // Set up periodic map synchronization
+    setInterval(syncMapUpdates, 2000); // Sync every 2 seconds
 
     connectGameWebSocket();
 

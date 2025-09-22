@@ -34,8 +34,9 @@ export class GameMap {
             }
         }
         
-        this.generateWalls();
-        this.generateBlocks();
+        // NOTE: Map generation is now handled by the server
+        // Client will receive the map via loadSharedMap() in game.html
+        console.log('🗺️ Client map initialized - waiting for server map');
     }
     
     // Generate permanent walls around the map

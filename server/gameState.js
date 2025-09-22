@@ -16,8 +16,15 @@ export function generateSharedMap() {
     const height = 13;
     const map = [];
     
-    // Use a fixed seed for deterministic map generation
-    const seed = 42; // Fixed seed for consistent map across all players
+    // Use a random seed for each game session, but make it deterministic
+    const seed = Math.floor(Math.random() * 1000000); // Random seed for this game session
+    console.log(`🎲 Generated map with seed: ${seed}`);
+    
+    // Simple seeded random number generator
+    function seededRandom(seed) {
+        const x = Math.sin(seed) * 10000;
+        return x - Math.floor(x);
+    }
     
     for (let y = 0; y < height; y++) {
         const row = [];
@@ -40,12 +47,17 @@ export function generateSharedMap() {
             } else if (x === 1 && y === 11) {
                 // Player 4 starting position (bottom-left)
                 row.push(0); // EMPTY
-            } else if ((x + y * width + seed) % 7 < 2) {
-                // Deterministic destructible blocks (using seed)
-                row.push(2); // BLOCK
-            } else {
-                // Empty space
+            } else if (isCornerArea(x, y, width, height)) {
+                // Skip corner areas around player spawns
                 row.push(0); // EMPTY
+            } else {
+                // Use seeded random for deterministic but random block placement
+                const randomValue = seededRandom(seed + x * 1000 + y * 100);
+                if (randomValue < 0.4) { // 40% chance for blocks
+                    row.push(2); // BLOCK
+                } else {
+                    row.push(0); // EMPTY
+                }
             }
         }
         map.push(row);
@@ -54,7 +66,47 @@ export function generateSharedMap() {
     return map;
 }
 
+// Helper function to check if position is in corner area (player spawn zones)
+function isCornerArea(x, y, width, height) {
+    // Top-left corner area (2x2 area around spawn point)
+    if (x <= 2 && y <= 2) {
+        return true;
+    }
+    
+    // Top-right corner area (2x2 area around spawn point)
+    if (x >= width - 3 && y <= 2) {
+        return true;
+    }
+    
+    // Bottom-left corner area (2x2 area around spawn point)
+    if (x <= 2 && y >= height - 3) {
+        return true;
+    }
+    
+    // Bottom-right corner area (2x2 area around spawn point)
+    if (x >= width - 3 && y >= height - 3) {
+        return true;
+    }
+    
+    return false;
+}
+
 // Update shared game map
 export function setSharedGameMap(map) {
     sharedGameMap = map;
+}
+
+// Update map tile (for block destruction)
+export function updateMapTile(x, y, tileType) {
+    if (sharedGameMap && x >= 0 && x < sharedGameMap[0].length && y >= 0 && y < sharedGameMap.length) {
+        sharedGameMap[y][x] = tileType;
+        console.log(`🗺️ Updated map tile at (${x}, ${y}) to ${tileType}`);
+        return true;
+    }
+    return false;
+}
+
+// Get current map state
+export function getCurrentMap() {
+    return sharedGameMap;
 }

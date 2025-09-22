@@ -7,8 +7,9 @@ import { WebSocketServer } from 'ws';  // Change this line
 
 // Import our modules
 import { PORT } from './server/config.js';
-import { handlePlayerMoveHTTP, handleGameStateHTTP, handleGameMapHTTP, handleSSE } from './server/apiHandlers.js';
+import { handlePlayerMoveHTTP, handleGameStateHTTP, handleGameMapHTTP, handleUpdatedMapHTTP, handleSSE } from './server/apiHandlers.js';
 import { serveFile } from './server/fileServer.js';
+import { updateMapTile, getCurrentMap } from './server/gameState.js';
 
 import { Server_Chat } from "./server/chat.js";
 
@@ -54,6 +55,11 @@ const server = http.createServer((req, res) => {
     
     if (pathname === '/api/game-map' && req.method === 'GET') {
         handleGameMapHTTP(req, res);
+        return;
+    }
+    
+    if (pathname === '/api/updated-map' && req.method === 'GET') {
+        handleUpdatedMapHTTP(req, res);
         return;
     }
 
@@ -530,6 +536,14 @@ function handlePlaceBomb(ws, data) {
 function handleBombExploded(ws, data) {
     if (ws.lobbyId) {
         console.log(`💥 Bomb ${data.bombId} exploded at (${data.x}, ${data.y})`);
+        
+        // Update server map with destroyed blocks
+        if (data.destroyedBlocks && data.destroyedBlocks.length > 0) {
+            data.destroyedBlocks.forEach(block => {
+                updateMapTile(block.x, block.y, 0); // 0 = EMPTY
+            });
+        }
+        
         broadcastToLobby(ws.lobbyId, {
             type: 'bomb_exploded',
             bombId: data.bombId,

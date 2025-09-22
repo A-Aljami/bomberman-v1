@@ -1,5 +1,5 @@
 // API handlers for HTTP endpoints
-import { gameState, sharedGameMap, generateSharedMap, setSharedGameMap } from './gameState.js';
+import { gameState, sharedGameMap, generateSharedMap, setSharedGameMap, getCurrentMap } from './gameState.js';
 
 // Store SSE clients
 let sseClients = [];
@@ -105,6 +105,35 @@ export function handleGameMapHTTP(req, res) {
         width: 15,
         height: 13,
         generated: Date.now()
+    }));
+}
+
+// Handle updated map request via HTTP GET
+export function handleUpdatedMapHTTP(req, res) {
+    const currentMap = getCurrentMap();
+    
+    if (!currentMap) {
+        res.writeHead(404, {
+            'Content-Type': 'application/json',
+            'Access-Control-Allow-Origin': '*'
+        });
+        res.end(JSON.stringify({ error: 'No map available' }));
+        return;
+    }
+    
+    console.log(`HTTP: Sending updated game map (${currentMap.length}x${currentMap[0].length})`);
+    
+    res.writeHead(200, {
+        'Content-Type': 'application/json',
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Methods': 'GET',
+        'Access-Control-Allow-Headers': 'Content-Type'
+    });
+    res.end(JSON.stringify({
+        map: currentMap,
+        width: 15,
+        height: 13,
+        updated: Date.now()
     }));
 }
 
