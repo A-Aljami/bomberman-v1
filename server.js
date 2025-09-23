@@ -399,7 +399,7 @@ function handleJoinLobby(ws, data) {
         lobby: lobby
     }, ws);
     console.log(data)
-    handleTimer(ws,data);
+   if ((lobby.status !== "in_game")) handleTimer(ws, data);
     console.log(`Player ${data.playerName} joined lobby ${data.lobbyId}`);
 }
 
