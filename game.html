@@ -91,6 +91,15 @@
         console.log('Affected players:', affectedPlayers);
         console.log('Current lobbyId:', lobbyId);
         
+        // Ensure affectedPlayers has the correct format
+        const formattedAffectedPlayers = affectedPlayers.map(affected => ({
+            playerId: affected.playerId || affected.id,
+            x: affected.x,
+            y: affected.y
+        }));
+        
+        console.log('Formatted affected players:', formattedAffectedPlayers);
+        
         // Send bomb explosion to server via WebSocket
         if (gameWebSocket && gameWebSocket.readyState === WebSocket.OPEN) {
             gameWebSocket.send(JSON.stringify({
@@ -100,7 +109,7 @@
                 x: x,
                 y: y,
                 destroyedBlocks: destroyedBlocks,
-                affectedPlayers: affectedPlayers
+                affectedPlayers: formattedAffectedPlayers
             }));
             console.log('💥 Bomb explosion sent to server');
         } else {
@@ -142,6 +151,11 @@
 
     // Set up a continuous game loop for bomb updates
     function gameLoop() {
+      // Only continue if game is still playing
+      if (game.gameState !== 'playing') {
+        return;
+      }
+
       // Update bombs and explosions
       game.update(16); // Update every ~16ms (60 FPS)
 
@@ -466,7 +480,8 @@
                     console.log(`Player ${affected.playerId} was affected by explosion`);
 
                     // Decrement lives for affected player
-                    player.takeDamage();
+                    const wasAlive = player.takeDamage();
+                    console.log(`💀 Player ${affected.playerId} took damage! Lives remaining: ${player.lives}`);
 
                     // Show damage feedback if it's the current player
                     if (affected.playerId === currentPlayerId) {
@@ -475,6 +490,11 @@
                     }
                 }
             });
+            
+            // Check if game should end after all players have been processed
+            setTimeout(() => {
+              game.checkGameEnd();
+            }, 100); // Small delay to ensure all damage is processed
           }
           
           // Force immediate visual update
@@ -508,6 +528,21 @@
           console.log('Show messages received via WebSocket:', data.data);
           window.ClientChats.addMessageToChat(data.data);
           
+          break;
+
+        case "game_ended":
+          console.log('🎮 Game ended message received:', data);
+          if (data.winner) {
+            // Create a winner object that matches the expected format
+            const winner = {
+              id: data.winner.id,
+              nickname: data.winner.name || `Player ${data.winner.id.slice(-4)}`,
+              lives: data.winner.lives || 0
+            };
+            showEndGame(winner);
+          } else {
+            showEndGame(null); // No winner
+          }
           break;
 
         default:
@@ -685,6 +720,12 @@
 
     // Function to move player
     function movePlayer(playerId, dx, dy) {
+      // Don't allow movement if game is not playing
+      if (game.gameState !== 'playing') {
+        console.log(`Game is not in playing state, movement blocked`);
+        return;
+      }
+
       console.log(`Attempting to move player ${playerId} by (${dx}, ${dy})`);
 
       if (gameMap.movePlayer(playerId, dx, dy)) {
@@ -901,6 +942,12 @@
             {
               className: "control-button bomb-button",
               onclick: () => {
+                // Don't allow bomb placement if game is not playing
+                if (game.gameState !== 'playing') {
+                  console.log(`Game is not in playing state, bomb placement blocked`);
+                  return;
+                }
+
                 const player = game.players.get(playerId);
                 if (player && game.placeBomb(playerId)) {
                   // Show local bomb placement feedback
@@ -1133,7 +1180,7 @@
 
       let ChatBoxShow = window.ClientChats.showChat;
 
-      if (!ChatBoxShow) {
+      if (!ChatBoxShow && game.gameState === 'playing') {
         // Current player controls (WASD only)
         if (key === "w") movePlayer(currentPlayerId, 0, -1);
         if (key === "a") movePlayer(currentPlayerId, -1, 0);
@@ -1141,6 +1188,13 @@
         if (key === "d") movePlayer(currentPlayerId, 1, 0);
         if (key === " ") {
           event.preventDefault(); // Prevent page scrolling
+          
+          // Don't allow bomb placement if game is not playing
+          if (game.gameState !== 'playing') {
+            console.log(`Game is not in playing state, bomb placement blocked`);
+            return;
+          }
+          
           console.log(`Placing bomb for ${currentPlayerId}...`);
           const bombId = game.placeBomb(currentPlayerId);
           console.log("Bomb placed:", bombId);
@@ -1177,10 +1231,128 @@
 
     });
 
+    // End game functionality
+    let endGameTimer = null;
+    let redirectCountdown = 5;
+
+    function showEndGame(winner) {
+        console.log('🎮 Game ended! Winner:', winner);
+        
+        // Stop the game loop
+        game.gameState = 'finished';
+        
+        // Clear any existing end game timer
+        if (endGameTimer) {
+            clearInterval(endGameTimer);
+        }
+        
+        // Reset countdown
+        redirectCountdown = 5;
+        
+        // Remove any existing end game overlay
+        const existingOverlay = document.getElementById('end-game-overlay');
+        if (existingOverlay) {
+            existingOverlay.remove();
+        }
+        
+        // Show end game overlay
+        const endGameOverlay = createElement('div', {
+            id: 'end-game-overlay',
+            className: 'end-game-overlay'
+        }, [
+            createElement('div', { className: 'end-game-content' }, [
+                createElement('h1', { className: 'end-game-title' }, 
+                    winner && winner.id === currentPlayerId ? '🎉 YOU WON! 🎉' : '💀 YOU LOST! 💀'
+                ),
+                createElement('p', { className: 'end-game-message' }, 
+                    winner ? 
+                        `Winner: ${winner.nickname || winner.id}` : 
+                        'Game Over - No Winner'
+                ),
+                createElement('div', { className: 'redirect-timer' }, [
+                    createElement('p', {}, 'Returning to home in:'),
+                    createElement('span', { id: 'countdown-display' }, redirectCountdown)
+                ]),
+                createElement('button', {
+                    className: 'return-home-btn',
+                    onclick: () => {
+                        clearInterval(endGameTimer);
+                        window.location.href = '/';
+                    }
+                }, 'Return Home Now')
+            ])
+        ]);
+        
+        // Add overlay to the page
+        document.body.appendChild(endGameOverlay.create());
+        
+        // Start countdown timer
+        endGameTimer = setInterval(() => {
+            redirectCountdown--;
+            const countdownDisplay = document.getElementById('countdown-display');
+            if (countdownDisplay) {
+                countdownDisplay.textContent = redirectCountdown;
+            }
+            
+            if (redirectCountdown <= 0) {
+                clearInterval(endGameTimer);
+                window.location.href = '/';
+            }
+        }, 1000);
+    }
+
+    // Test function for end game (can be called from browser console)
+    window.testEndGame = function() {
+        console.log('🧪 Testing end game functionality...');
+        const testWinner = game.players.get(currentPlayerId);
+        showEndGame(testWinner);
+    };
+
+    // Test function to simulate player death
+    window.testPlayerDeath = function() {
+        console.log('🧪 Testing player death...');
+        const currentPlayer = game.players.get(currentPlayerId);
+        if (currentPlayer) {
+            currentPlayer.lives = 0;
+            currentPlayer.isAlive = false;
+            console.log(`Player ${currentPlayerId} is now dead`);
+            game.checkGameEnd();
+        }
+    };
+
+    // Test function to simulate bomb explosion with damage
+    window.testBombDamage = function() {
+        console.log('🧪 Testing bomb damage...');
+        const currentPlayer = game.players.get(currentPlayerId);
+        if (currentPlayer) {
+            // Simulate bomb explosion affecting current player
+            const affectedPlayers = [{
+                playerId: currentPlayerId,
+                x: currentPlayer.x,
+                y: currentPlayer.y
+            }];
+            
+            // Send test bomb explosion to server
+            if (gameWebSocket && gameWebSocket.readyState === WebSocket.OPEN) {
+                gameWebSocket.send(JSON.stringify({
+                    type: 'bomb_exploded',
+                    lobbyId: lobbyId,
+                    bombId: 'test_bomb',
+                    x: currentPlayer.x,
+                    y: currentPlayer.y,
+                    destroyedBlocks: [],
+                    affectedPlayers: affectedPlayers
+                }));
+                console.log('💥 Test bomb explosion sent to server');
+            }
+        }
+    };
+
     // Make functions globally available for the game classes
     window.showPlayerDamageFeedback = showPlayerDamageFeedback;
     window.updateGame = updateGame;
     window.currentPlayerId = currentPlayerId;
+    window.showEndGame = showEndGame;
 
   </script>
 

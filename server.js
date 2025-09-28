@@ -380,7 +380,9 @@ function handleJoinLobby(ws, data) {
         id: data.playerId,
         name: data.playerName,
         avatar: data.avatar,
-        ready: false
+        ready: false,
+        lives: 3,
+        isAlive: true
     };
 
 
@@ -530,6 +532,37 @@ function handlePlaceBomb(ws, data) {
 function handleBombExploded(ws, data) {
     if (ws.lobbyId) {
         console.log(`💥 Bomb ${data.bombId} exploded at (${data.x}, ${data.y})`);
+        
+        // Check for end game conditions
+        const lobby = lobbies.get(ws.lobbyId);
+        if (lobby && data.affectedPlayers) {
+            // Update player lives in lobby state
+            data.affectedPlayers.forEach(affected => {
+                const lobbyPlayer = lobby.players.find(p => p.id === affected.playerId);
+                if (lobbyPlayer) {
+                    lobbyPlayer.lives = (lobbyPlayer.lives || 3) - 1;
+                    lobbyPlayer.isAlive = lobbyPlayer.lives > 0;
+                    console.log(`Player ${affected.playerId} now has ${lobbyPlayer.lives} lives`);
+                }
+            });
+            
+            // Check if game should end
+            const alivePlayers = lobby.players.filter(p => p.isAlive !== false && (p.lives || 3) > 0);
+            console.log(`Alive players: ${alivePlayers.length}`);
+            
+            if (alivePlayers.length <= 1) {
+                const winner = alivePlayers[0] || null;
+                console.log(`🎮 Game ended! Winner: ${winner ? winner.name : 'No one'}`);
+                
+                // Broadcast end game to all players
+                broadcastToLobby(ws.lobbyId, {
+                    type: 'game_ended',
+                    winner: winner,
+                    alivePlayers: alivePlayers
+                });
+            }
+        }
+        
         broadcastToLobby(ws.lobbyId, {
             type: 'bomb_exploded',
             bombId: data.bombId,

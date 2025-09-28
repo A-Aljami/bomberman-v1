@@ -186,6 +186,9 @@ export class BombermanGame {
                     }, 50); // Slight delay to ensure UI updates
                 }
                 
+                // Check if game should end after player takes damage
+                this.checkGameEnd();
+                
                 return player; // Return the damaged player
             }
         }
@@ -199,6 +202,11 @@ export class BombermanGame {
         if (alivePlayers.length <= 1) {
             this.gameState = 'finished';
             this.winner = alivePlayers[0] || null;
+            
+            // Trigger end game UI
+            if (typeof window !== 'undefined' && window.showEndGame) {
+                window.showEndGame(this.winner);
+            }
         }
     }
     
