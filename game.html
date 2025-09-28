@@ -81,9 +81,9 @@
 
     
     // Create game instance (not just map)
-    const game = new BombermanGame();
-      game.players = game.players;
-    let gameMap = game.map; // Access the map from the game instance
+    window.game = new BombermanGame();
+      window.game.players = window.game.players;
+    let gameMap = window.game.map; // Access the map from the game instance
     
     // Set up callback to notify server when bombs explode
     game.onBombExploded = (bombId, x, y, destroyedBlocks, affectedPlayers) => {
@@ -702,32 +702,33 @@
     }
 
     // Function to move player
+   // Fixed Function to move player
     function movePlayer(playerId, dx, dy) {
       console.log(`Attempting to move player ${playerId} by (${dx}, ${dy})`);
 
       if (gameMap.movePlayer(playerId, dx, dy)) {
-        // Also update the player position in the game.players collection
+        // Get the updated position from the map (after speed processing)
+        const mapPlayer = gameMap.players.get(playerId);
         const gamePlayer = game.players.get(playerId);
-        if (gamePlayer) {
-          gamePlayer.x += dx;
-          gamePlayer.y += dy;
+
+        if (gamePlayer && mapPlayer) {
+          // Sync positions instead of adding dx/dy again
+          gamePlayer.x = mapPlayer.x;
+          gamePlayer.y = mapPlayer.y;
 
           console.log(`Player ${playerId} moved to (${gamePlayer.x}, ${gamePlayer.y})`);
 
-          // Send move update to server using HTTP (like the working simple-game)
           if (playerId === currentPlayerId) {
             console.log(`Sending move update via HTTP: (${gamePlayer.x}, ${gamePlayer.y})`);
             sendPlayerMoveHTTP(gamePlayer.x, gamePlayer.y);
 
-            // Add visual feedback for movement
             showMovementFeedback(gamePlayer.x, gamePlayer.y);
           }
 
-          // Force immediate visual update
           updateGame();
           console.log(`Player ${playerId} movement complete and screen updated`);
         } else {
-          console.error(`Player ${playerId} not found in game.players`);
+          console.error(`Player ${playerId} not found in game.players or gameMap.players`);
         }
       } else {
         console.log(`Player ${playerId} movement failed (collision or invalid move)`);
@@ -769,6 +770,7 @@
         setTimeout(() => {
           tile.classList.remove('bomb-placed');
         }, 500);
+
       } else {
         console.warn(`Could not find tile for bomb placement at (${x}, ${y})`);
       }
@@ -1127,7 +1129,9 @@
     //console.table(ClientChats);
 
 
-    // Test bots removed - only real players now
+    // Track bomb placement cooldown
+    let canBomb = true;
+    let bombCooldownTimer = null;
 
     // Add keyboard controls
     document.addEventListener("keydown", (event) => {
@@ -1173,29 +1177,35 @@
       }
 
       //Pervent Player to move while typing
-
+      const player = game.players.get(currentPlayerId);
+      console.table("player ifo", player)
       let ChatBoxShow = window.ClientChats.showChat;
-
       if (!ChatBoxShow) {
         // Current player controls (WASD only)
         if (key === "w") movePlayer(currentPlayerId, 0, -1);
         if (key === "a") movePlayer(currentPlayerId, -1, 0);
         if (key === "s") movePlayer(currentPlayerId, 0, 1);
         if (key === "d") movePlayer(currentPlayerId, 1, 0);
-        if (key === " ") {
+        if (key === " " && canBomb && player && 
+            (!player.powerups || player.activeBombs < player.powerups.bombs)) {
           event.preventDefault(); // Prevent page scrolling
-          console.log(`Placing bomb for ${currentPlayerId}...`);
+          console.log(`Placing bomb for ${currentPlayerId}... (${player.activeBombs}/${player.powerups.bombs} bombs active)`);
           const bombId = game.placeBomb(currentPlayerId);
           console.log("Bomb placed:", bombId);
-
           if (bombId) {
-            // Show local bomb placement feedback
-            const player = game.players.get(currentPlayerId);
-            if (player) {
-              showBombPlacementFeedback(player.x, player.y);
+            // Show visual feedback
+            showBombPlacementFeedback(player.x, player.y);
+
+            // Add placement cooldown to prevent spam clicking
+            canBomb = false;
+            if (bombCooldownTimer) {
+              clearTimeout(bombCooldownTimer);
             }
-            
-            // Send bomb placement to server via WebSocket
+
+            bombCooldownTimer = setTimeout(() => {
+              canBomb = true;
+              console.log('✅ Can place another bomb');
+            }, 300); // 300ms cooldown between placements            // Send to server
             if (gameWebSocket && gameWebSocket.readyState === WebSocket.OPEN) {
               const message = {
                 type: 'place_bomb',
@@ -1224,6 +1234,32 @@
     window.showPlayerDamageFeedback = showPlayerDamageFeedback;
     window.updateGame = updateGame;
     window.currentPlayerId = currentPlayerId;
+
+    window.addEventListener('beforeunload', () => {
+      sessionStorage.setItem('player_left_game', 'true');
+
+      const lobbyInfo = JSON.parse(localStorage.getItem('bomberman_lobby') || '{}');
+      if (lobbyInfo.lobbyId) {
+        navigator.sendBeacon('/api/leave-lobby', JSON.stringify({
+          type: 'leave_lobby',
+          lobbyId: lobbyInfo.lobbyId,
+          playerId: lobbyInfo.playerId,
+          playerName: lobbyInfo.playerName,
+        }));
+      }
+    });
+
+  window.addEventListener('load', () => {
+    if (sessionStorage.getItem('player_left_game')) {
+      sessionStorage.removeItem('player_left_game');
+
+      localStorage.removeItem('bomberman_lobby');
+
+      window.location.href = "/";
+    }
+  });
+
+
 
   </script>
 

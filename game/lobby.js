@@ -227,6 +227,11 @@ export class LobbySystem {
     );
     */
 
+        if (sessionStorage.getItem('player_left_game')) {
+            sessionStorage.removeItem("player_left_game");
+
+        }
+
     // Redirect to the game page
     window.location.href = "/game";
   }
