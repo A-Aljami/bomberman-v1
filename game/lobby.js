@@ -39,7 +39,7 @@ export class LobbySystem {
         this.handleGameInput(e);
       }
 
-      if (e.key.toLocaleLowerCase() === "c") {
+      if (e.key.toLocaleLowerCase() === "tab") {
         this.showChatPopUp();
       }
     });
@@ -226,6 +226,11 @@ export class LobbySystem {
       })
     );
     */
+
+        if (sessionStorage.getItem('player_left_game')) {
+            sessionStorage.removeItem("player_left_game");
+
+        }
 
     // Redirect to the game page
     window.location.href = "/game";

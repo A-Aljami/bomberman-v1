@@ -10,6 +10,7 @@ export class Player {
             flames: 1,     // Explosion range
             speed: 1       // Movement speed multiplier
         };
+        this.activeBombs = 0;  // Track currently active bombs
         this.isAlive = true;
     }
     
@@ -28,21 +29,32 @@ export class Player {
     
     // Place a bomb
     placeBomb(gameMap, TILE_TYPES) {
-        if (this.powerups.bombs > 0) {
+        // Check if player has remaining bombs
+        if (this.activeBombs < this.powerups.bombs) {
             const bombId = `bomb_${this.id}_${Date.now()}`;
             const bomb = {
                 id: bombId,
                 x: this.x,
                 y: this.y,
                 owner: this.id,
-                timer: 3000, // 3 seconds
+                timer: 3000, 
                 range: this.powerups.flames
             };
+            
+            this.activeBombs++; 
+            console.log(`Player ${this.id} placed bomb (${this.activeBombs}/${this.powerups.bombs} active)`);
+            
+            // Set up timer to decrement active bombs count
+            setTimeout(() => {
+                this.activeBombs = Math.max(0, this.activeBombs - 1);
+                console.log(`Player ${this.id} bomb expired (${this.activeBombs}/${this.powerups.bombs} active)`);
+            }, 3000);
             
             gameMap.bombs.set(bombId, bomb);
             gameMap.setTile(this.x, this.y, TILE_TYPES.BOMB);
             return bombId;
         }
+        console.log(`Player ${this.id} cannot place more bombs (${this.activeBombs}/${this.powerups.bombs} active)`);
         return null;
     }
     

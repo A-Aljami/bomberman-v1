@@ -401,7 +401,7 @@ function handleJoinLobby(ws, data) {
         lobby: lobby
     }, ws);
     console.log(data)
-    handleTimer(ws,data);
+   if ((lobby.status !== "in_game")) handleTimer(ws, data);
     console.log(`Player ${data.playerName} joined lobby ${data.lobbyId}`);
 }
 
@@ -409,6 +409,10 @@ function handleLeaveLobby(ws, data) {
     const lobby = lobbies.get(data.lobbyId);
     if (!lobby) return;
     
+    // Get the player being removed
+    const player = lobby.players.find(p => p.id === data.playerId);
+    
+    // Remove player from lobby
     lobby.players = lobby.players.filter(p => p.id !== data.playerId);
     
     delete ws.lobbyId;
@@ -418,32 +422,43 @@ function handleLeaveLobby(ws, data) {
         lobbies.delete(data.lobbyId);
         console.log(`Lobby ${data.lobbyId} removed (empty)`);
     } else {
+        // Notify remaining players that someone left
         broadcastToLobby(data.lobbyId, {
             type: 'lobby_update',
+            lobby: lobby,
+            event: {
+                type: 'player_left',
+                player: player,
+                reason: data.reason || 'left',
+                timestamp: Date.now()
+            }
+        });
+    }
+    
+    if (lobby.players.length === 3) {
+        clearInterval(countdown);
+        clearTimeout(liveTimer);
+        lobby.startTimer = false;
+        lobby.counter = 10;
+        lobby.status = "Waiting for players...";
+        
+        // Restart the 20s delay before countdown
+        liveTimer = setTimeout(() => {
+            startCountdown(ws, lobby, data);
+        }, 20000);
+
+        broadcastToLobby(lobby.id, {
+            type: "countdown_reset",
             lobby: lobby
         });
-        
     }
-
     
-        if (lobby.players.length === 3) {
-            clearInterval(countdown);
-            clearTimeout(liveTimer);
-            lobby.startTimer = false;
-            lobby.counter = 10;
-            lobby.status = "Waiting for players...";
-            
-            // Restart the 20s delay before countdown
-            liveTimer = setTimeout(() => {
-                startCountdown(ws, lobby, data);
-            }, 20000);
-
-            broadcastToLobby(lobby.id, {
-                type: "countdown_reset",
-                lobby: lobby,
-            });
+    // Log player leaving with reason if available
+    if (data.reason === 'page_refresh') {
+        console.log(`👋 Player ${data.playerName || data.playerId} disconnected due to page refresh from lobby ${data.lobbyId}`);
+    } else {
+        console.log(`👋 Player ${data.playerName || data.playerId} left lobby ${data.lobbyId}`);
     }
-    console.log(`Player left lobby ${data.lobbyId}`);
 }
 
 function handlePlayerReady(ws, data) {
