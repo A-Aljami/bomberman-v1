@@ -1347,6 +1347,29 @@
             }
         }, 1000);
     }
+      window.addEventListener('beforeunload', () => {
+          sessionStorage.setItem('player_left_game', 'true');
+
+          const lobbyInfo = JSON.parse(localStorage.getItem('bomberman_lobby') || '{}');
+          if (lobbyInfo.lobbyId) {
+            navigator.sendBeacon('/api/leave-lobby', JSON.stringify({
+              type: 'leave_lobby',
+              lobbyId: lobbyInfo.lobbyId,
+              playerId: lobbyInfo.playerId,
+              playerName: lobbyInfo.playerName,
+            }));
+          }
+        });
+
+        window.addEventListener('load', () => {
+          if (sessionStorage.getItem('player_left_game')) {
+            sessionStorage.removeItem('player_left_game');
+
+            localStorage.removeItem('bomberman_lobby');
+
+            window.location.href = "/";
+          }
+        })
 
     // Test function for end game (can be called from browser console)
     window.testEndGame = function() {

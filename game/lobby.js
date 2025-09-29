@@ -227,6 +227,23 @@ export class LobbySystem {
     );
     */
 
+    const updatedPlayers = this.currentLobby.players.map((player) => ({
+      ...player,
+      ready: true,
+    }));
+
+    // Store lobby info in localStorage for the game to use
+    localStorage.setItem(
+      "bomberman_lobby",
+      JSON.stringify({
+        playerId: this.playerId,
+        playerName: this.playerName,
+        playerAvatar: this.selectedAvatar,
+        lobbyId: this.currentLobby.id,
+        players: updatedPlayers,
+      })
+    );
+
         if (sessionStorage.getItem('player_left_game')) {
             sessionStorage.removeItem("player_left_game");
 
