@@ -83,7 +83,15 @@ export class Player {
                 this.powerups.bombs++;
                 break;
             case 'flame':
-                this.powerups.flames++;
+                // Set flame range to 3 blocks (instead of incrementing)
+                this.powerups.flames = 3;
+                console.log(`Player ${this.id} collected flame powerup! Range set to ${this.powerups.flames} blocks`);
+                
+                // Add temporary duration (20 seconds)
+                setTimeout(() => {
+                    this.powerups.flames = Math.max(1, this.powerups.flames - 2); // Reset to 1
+                    console.log(`Flame powerup expired for player ${this.id}. Range reset to ${this.powerups.flames}`);
+                }, 20000);
                 break;
             case 'speed':
                 this.powerups.speed++;

@@ -214,10 +214,28 @@ export class GameMap {
             `Player ${playerId} collected bomb powerup! Bombs: ${player.powerups.bombs}`
           );
         } else if (tile === TILE_TYPES.POWERUP_FLAME) {
-          player.powerups.flames += 1;
+          // Set flame range to 3 blocks (instead of incrementing)
+          player.powerups.flames = 3;
           this.setTile(newX, newY, TILE_TYPES.EMPTY);
+
+          // Update the game's Player instance if it exists
+          if (window.game && window.game.players) {
+            const gamePlayer = window.game.players.get(playerId);
+            if (gamePlayer) {
+              gamePlayer.powerups.flames = 3;
+              console.log(`Flame powerup applied to game player ${playerId}. Range: ${gamePlayer.powerups.flames}`);
+              
+              // Add temporary duration (20 seconds like other powerups)
+              setTimeout(() => {
+                gamePlayer.powerups.flames = Math.max(1, gamePlayer.powerups.flames - 2); // Reset to 1
+                player.powerups.flames = Math.max(1, player.powerups.flames - 2); // Reset map player too
+                console.log(`Flame powerup expired for player ${playerId}. New flame range: ${gamePlayer.powerups.flames}`);
+              }, 20000);
+            }
+          }
+
           console.log(
-            `Player ${playerId} collected flame powerup! Flame range: ${player.powerups.flames}`
+            `Player ${playerId} collected flame powerup! Flame range: ${player.powerups.flames} blocks`
           );
         }
 
