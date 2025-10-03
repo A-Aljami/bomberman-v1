@@ -9,6 +9,7 @@ export class BombermanGame {
         this.lastUpdate = 0;
         this.fps = 60;
         this.frameTime = 1000 / this.fps;
+        this.needsVisualUpdate = false; // Flag to indicate if visual update is needed
         
         //this.initPlayers();
     }

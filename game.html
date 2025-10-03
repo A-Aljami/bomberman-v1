@@ -150,28 +150,47 @@
     connectGameWebSocket();
 
 
-    // Set up a continuous game loop for bomb updates
-    function gameLoop() {
-      // Only continue if game is still playing
-      if (game.gameState !== 'playing') {
-        return;
-      }
+    // ==================== CONTINUOUS RENDERING SYSTEM ====================
+let renderingActive = true;
+let lastRenderTime = 0;
+const RENDER_FPS = 30; // 30 FPS is sufficient for smooth updates
+const RENDER_INTERVAL = 1000 / RENDER_FPS;
 
-      // Update bombs and explosions
-      game.update(16); // Update every ~16ms (60 FPS)
+// Continuous rendering loop - this ensures the game always displays current state
+function continuousRenderLoop(currentTime) {
+  if (!renderingActive) return;
+  
+  // Throttle rendering to maintain consistent FPS
+  if (currentTime - lastRenderTime >= RENDER_INTERVAL) {
+    updateGame(); // Force render
+    lastRenderTime = currentTime;
+  }
+  
+  requestAnimationFrame(continuousRenderLoop);
+}
 
-      // Update the display if there are any bombs
-      if (gameMap.bombs.size > 0) {
-        console.log(`Game loop: ${gameMap.bombs.size} bombs active`);
-        updateGame();
-      }
+// Start continuous rendering immediately
+console.log('🎨 Starting continuous rendering at', RENDER_FPS, 'FPS');
+requestAnimationFrame(continuousRenderLoop);
 
-      // Continue the loop
-      requestAnimationFrame(gameLoop);
-    }
+// Pause/resume rendering based on tab visibility
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    renderingActive = false;
+    console.log('🛑 Rendering paused (tab hidden)');
+  } else {
+    renderingActive = true;
+    lastRenderTime = performance.now(); // Reset timer
+    requestAnimationFrame(continuousRenderLoop);
+    console.log('▶️ Rendering resumed (tab visible)');
+  }
+});
 
-    // Start the game loop
-    gameLoop();
+// Stop rendering on page unload
+window.addEventListener('beforeunload', () => {
+  renderingActive = false;
+});
+// ==================== END CONTINUOUS RENDERING SYSTEM ====================
 
     // Check if we have lobby information
     const lobbyInfo = localStorage.getItem('bomberman_lobby');
@@ -425,8 +444,6 @@
               player.y = data.y;
               // Show visual feedback for other player's movement
               showOtherPlayerMovement(data.x, data.y);
-              // Force immediate visual update
-              updateGame();
               console.log(`Player ${data.playerId} moved to (${data.x}, ${data.y}) - screen updated`);
             } else {
               console.warn(`Player ${data.playerId} not found in game.players`);
@@ -454,8 +471,6 @@
             
             // Show visual feedback for bomb placement
             showBombPlacementFeedback(data.bomb.x, data.bomb.y);
-            // Force immediate visual update
-            updateGame();
             console.log(`Bomb placed at (${data.bomb.x}, ${data.bomb.y}) - screen updated`);
           }
           break;
@@ -463,6 +478,9 @@
           // Remove bomb from map when it explodes
           console.log(`Bomb ${data.bombId} exploded at ${data.x}, ${data.y}`);
           gameMap.bombs.delete(data.bombId);
+          
+          // Flag that visual update is needed
+          game.needsVisualUpdate = true;
           
           // Show explosion at bomb center
           gameMap.setTile(data.x, data.y, TILE_TYPES.EXPLOSION);
@@ -480,13 +498,13 @@
               data.destroyedBlocks.forEach(block => {
                 gameMap.setTile(block.x, block.y, TILE_TYPES.EMPTY);
               });
-              updateGame();
+              game.needsVisualUpdate = true; // Flag for visual update
             }, 500);
           } else {
             // Clear explosion at bomb center after 0.5 second
             setTimeout(() => {
               gameMap.setTile(data.x, data.y, TILE_TYPES.EMPTY);
-              updateGame();
+              game.needsVisualUpdate = true; // Flag for visual update
             }, 500);
           }
           
@@ -514,9 +532,7 @@
               game.checkGameEnd();
             }, 100); // Small delay to ensure all damage is processed
           }
-          
-          // Force immediate visual update
-          updateGame();
+
           console.log(`Bomb exploded - screen updated`);
           break;
         case 'game_state_update':
@@ -615,8 +631,6 @@
       if (gameState.map) {
         loadServerMap(gameState.map);
       }
-
-      updateGame();
     }
 
     function loadServerMap(serverMap) {
@@ -772,7 +786,6 @@
             showMovementFeedback(gamePlayer.x, gamePlayer.y);
           }
 
-          updateGame();
           console.log(`Player ${playerId} movement complete and screen updated`);
         } else {
           console.error(`Player ${playerId} not found in game.players or gameMap.players`);
@@ -916,14 +929,16 @@
 
     // Function to update the game display
     function updateGame() {
-      console.log('Updating game display...');
-      console.log('Current players:', Array.from(game.players.values()).map(p => `${p.id}: (${p.x}, ${p.y})`));
-      console.log('Active bombs:', gameMap.bombs.size);
+      if (Math.random() < 0.05) {
+        console.log("Updating game display...");
+      }
 
-      // Force a complete re-render
-      render(createGameApp(), document.getElementById("app"));
-
-      console.log('Game display updated');
+      try {
+        // Force complete re-render
+        render(createGameApp(), document.getElementById("app"));
+      } catch (error) {
+        console.error("❌ ❌ Error updating game display:", error);
+      }
     }
 
     // Create player controls
@@ -1276,7 +1291,6 @@
               console.warn('WebSocket not available for bomb placement notification');
             }
             
-            updateGame();
           }
         }
     }
