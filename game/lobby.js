@@ -151,6 +151,7 @@ export class LobbySystem {
             playerName: this.playerName,
             avatar: this.selectedAvatar,
             lobbyId: "lobby1",
+            fromlobby: true,
           })
         );
 

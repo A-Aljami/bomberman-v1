@@ -361,6 +361,18 @@ function handleJoinLobby(ws, data) {
         }));
         return;
     }
+  if (data.fromlobby) {
+
+    if (lobby.status === "in_game" && data.fromlobby === true) {
+      ws.send(
+        JSON.stringify({
+          type: "error",
+          message: "Lobby is already in a game.",
+        })
+      );
+      return;
+    }
+}
     
     if (lobby.players.find(p => p.id === data.playerId)) {
         ws.send(JSON.stringify({
@@ -375,6 +387,30 @@ function handleJoinLobby(ws, data) {
         });
         return;
     }
+
+    if (lobby.players.find((p) => p.name === data.playerName)) {
+      ws.send(
+        JSON.stringify({
+          type: "error",
+          message: "Player Name already taken",
+        })
+      );
+      return;
+    }
+
+    if (lobby.players.find((p) => p.avatar === data.avatar)) {
+      ws.send(
+        JSON.stringify({
+          type: "error",
+          message: "Player avatar already taken",
+        })
+      );
+      return;
+    }
+
+    if (data.status && data.status ==="in_game") lobby.status = "in_game";
+
+    console.log(lobby);
     
     const player = {
         id: data.playerId,
@@ -433,6 +469,33 @@ function handleLeaveLobby(ws, data) {
                 timestamp: Date.now()
             }
         });
+
+        // Check for game end if the game is in progress
+        if (!data.re_connect && lobby.status === "in_game") {
+          const alivePlayers = lobby.players.filter(
+            (p) => p.isAlive !== false && (p.lives || 3) > 0
+          );
+          console.log(`Alive players after disconnect: ${alivePlayers.length}`);
+
+          if (alivePlayers.length <= 1) {
+            const winner = alivePlayers[0] || null;
+            console.log(
+              `🎮 Game ended due to disconnection! Winner: ${
+                winner ? winner.name : "No one"
+              }`
+            );
+
+            // Reset lobby status
+            lobby.status = "Waiting for players...";
+
+            // Broadcast end game to all players
+            broadcastToLobby(data.lobbyId, {
+              type: "game_ended",
+              winner: winner,
+              alivePlayers: alivePlayers,
+            });
+          }
+        }
     }
     
     if (lobby.players.length === 3) {

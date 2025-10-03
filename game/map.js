@@ -9,7 +9,9 @@ export const TILE_TYPES = {
     POWERUP_FLAME: 6,
     POWERUP_SPEED: 7,
     PLAYER1: 8,    // Player 1 tile
-    PLAYER2: 9     // Player 2 tile
+    PLAYER2: 9,     // Player 2 tile
+    PLAYER3: 10,   // Player 3 tile (bottom-left)
+    PLAYER4: 11    // Player 4 tile (bottom-right)
 };
 
 // Basic 2D array map class
@@ -175,14 +177,16 @@ export class GameMap {
 
     const speed = player.powerups.speed;
     let totalMoved = false;
+    let newX = player.x;
+    let newY = player.y;
 
     // Move multiple steps based on speed powerup
     for (let step = 0; step < speed; step++) {
-      const newX = player.x + dx;
-      const newY = player.y + dy;
+      const nextX = newX + dx;
+      const nextY = newY + dy;
 
       // Check if new position is within bounds and walkable
-      if (this.isWithinBounds(newX, newY) && this.isWalkable(newX, newY)) {
+      if (this.isWithinBounds(nextX, nextY) && this.isWalkable(nextX, nextY)) {
         const tile = this.getTile(newX, newY);
 
         // Check for powerups and collect them
@@ -214,39 +218,27 @@ export class GameMap {
             `Player ${playerId} collected bomb powerup! Bombs: ${player.powerups.bombs}`
           );
         } else if (tile === TILE_TYPES.POWERUP_FLAME) {
-          // Set flame range to 3 blocks (instead of incrementing)
-          player.powerups.flames = 3;
+          player.powerups.flames += 1;
           this.setTile(newX, newY, TILE_TYPES.EMPTY);
-
-          // Update the game's Player instance if it exists
-          if (window.game && window.game.players) {
-            const gamePlayer = window.game.players.get(playerId);
-            if (gamePlayer) {
-              gamePlayer.powerups.flames = 3;
-              console.log(`Flame powerup applied to game player ${playerId}. Range: ${gamePlayer.powerups.flames}`);
-              
-              // Add temporary duration (20 seconds like other powerups)
-              setTimeout(() => {
-                gamePlayer.powerups.flames = Math.max(1, gamePlayer.powerups.flames - 2); // Reset to 1
-                player.powerups.flames = Math.max(1, player.powerups.flames - 2); // Reset map player too
-                console.log(`Flame powerup expired for player ${playerId}. New flame range: ${gamePlayer.powerups.flames}`);
-              }, 20000);
-            }
-          }
-
           console.log(
-            `Player ${playerId} collected flame powerup! Flame range: ${player.powerups.flames} blocks`
+            `Player ${playerId} collected flame powerup! Flame range: ${player.powerups.flames}`
           );
         }
 
-        // Update player position
-        player.x = newX;
-        player.y = newY;
+        // Update tracking position
+        newX = nextX;
+        newY = nextY;
         totalMoved = true;
       } else {
         // Stop moving if we hit an obstacle
         break;
       }
+    }
+
+    // Only update player position after all steps are calculated
+    if (totalMoved) {
+      player.x = newX;
+      player.y = newY;
     }
 
     return totalMoved;
@@ -266,7 +258,12 @@ export class GameMap {
   // Check if a position has a player
   hasPlayerAt(x, y) {
     const tile = this.getTile(x, y);
-    return tile === TILE_TYPES.PLAYER1 || tile === TILE_TYPES.PLAYER2;
+    return (
+      tile === TILE_TYPES.PLAYER1 ||
+      tile === TILE_TYPES.PLAYER2 ||
+      tile === TILE_TYPES.PLAYER3 ||
+      tile === TILE_TYPES.PLAYER4
+    ); 
   }
 
   // Get player at position
@@ -305,8 +302,18 @@ export class GameMap {
     }
 
     const tile = this.getTile(x, y);
+    
+    // Check if there's a bomb at this position
+    let hasBomb = false;
+    for (const [_, bomb] of this.bombs) {
+      if (bomb.x === x && bomb.y === y) {
+        hasBomb = true;
+        break;
+      }
+    }
+    
     return (
-      tile === TILE_TYPES.EMPTY ||
+      (tile === TILE_TYPES.EMPTY && !hasBomb) ||
       tile === TILE_TYPES.POWERUP_BOMB ||
       tile === TILE_TYPES.POWERUP_FLAME ||
       tile === TILE_TYPES.POWERUP_SPEED

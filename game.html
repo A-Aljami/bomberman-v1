@@ -353,6 +353,7 @@
             playerName: lobbyInfo?.playerName ,
             avatar: lobbyInfo?.playerAvatar,
             time: Date.now(),
+            re_connect:true,
           }
           ));
           
@@ -364,6 +365,7 @@
             playerName: lobbyInfo?.playerName,
             avatar: lobbyInfo?.playerAvatar,
             time: Date.now(),
+            status: "in_game",
           }
           ));
 
@@ -703,6 +705,10 @@
           return "tile-player1";
         case TILE_TYPES.PLAYER2:
           return "tile-player2";
+        case TILE_TYPES.PLAYER3:
+          return "tile-player3";
+        case TILE_TYPES.PLAYER4:
+          return "tile-player4";
         default:
           return "tile-empty";
       }
