@@ -79,7 +79,7 @@ export class BombermanGame {
         // Track destroyed blocks and affected players
         const destroyedBlocks = [];
         const affectedPlayers = [];
-        const explosionTiles = [{x, y}]; // Track all explosion positions
+        const explosionTiles = [{x, y}];
         
         // Create explosion in 4 directions
         const directions = [
@@ -112,16 +112,20 @@ export class BombermanGame {
                         const powerupTile = TILE_TYPES.POWERUP_BOMB + powerupType;
                         // Set powerup after a short delay to show explosion first
                         setTimeout(() => {
-                            this.map.setTile(explosionX, explosionY, powerupTile);
-                        }, 500);
+                            if (this.map.getTile(explosionX, explosionY) === TILE_TYPES.EMPTY) {
+                                this.map.setTile(explosionX, explosionY, powerupTiles[powerupType]);
+                            }
+                        }, 600);
                     }
                     break; // Stop explosion at block
                 }
             }
         });
 
-        // NEW: Check for player damage on all explosion tiles immediately
-        const explosionId = `explosion_${bomb.id}_${Date.now()}`;
+        // CRITICAL: Use bomb.id for explosion ID to ensure consistency
+        const explosionId = `explosion_${bomb.id}`;
+        console.log(`💥 Creating explosion with ID: ${explosionId}`);
+        
         explosionTiles.forEach(pos => {
             const playerDamaged = this.damagePlayersAt(pos.x, pos.y, explosionId);
             if (playerDamaged) {
@@ -134,7 +138,6 @@ export class BombermanGame {
             explosionTiles.forEach(pos => {
                 const currentTile = this.map.getTile(pos.x, pos.y);
                 if (currentTile === TILE_TYPES.EXPLOSION) {
-                    // Only clear if it's still an explosion (not overwritten by powerup)
                     this.map.setTile(pos.x, pos.y, TILE_TYPES.EMPTY);
                 }
             });
@@ -181,9 +184,6 @@ export class BombermanGame {
                         if (window.showPlayerDamageFeedback) {
                             window.showPlayerDamageFeedback(player.id);
                         }
-                        if (window.updateGame) {
-                            window.updateGame();
-                        }
                     }, 50); // Slight delay to ensure UI updates
                 }
                 
@@ -199,9 +199,14 @@ export class BombermanGame {
     // Check if game should end
     checkGameEnd() {
         const alivePlayers = Array.from(this.players.values()).filter(p => p.isAlive);
+        console.log(`🎮 Game End Check: ${alivePlayers.length} alive players`);
+        
+        // Game ends when 0 or 1 player remains alive
         if (alivePlayers.length <= 1) {
             this.gameState = 'finished';
-            this.winner = alivePlayers[0] || null;
+            this.winner = alivePlayers.length === 1 ? alivePlayers[0] : null;
+            
+            console.log(`🏁 Game finished! Winner:`, this.winner ? this.winner.id : 'No winner');
             
             // Trigger end game UI
             if (typeof window !== 'undefined' && window.showEndGame) {

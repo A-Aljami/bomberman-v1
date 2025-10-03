@@ -37,7 +37,7 @@ export class Player {
                 x: this.x,
                 y: this.y,
                 owner: this.id,
-                timer: 3000, 
+                timer: 1500, 
                 range: this.powerups.flames
             };
             
@@ -47,8 +47,7 @@ export class Player {
             // Set up timer to decrement active bombs count
             setTimeout(() => {
                 this.activeBombs = Math.max(0, this.activeBombs - 1);
-                console.log(`Player ${this.id} bomb expired (${this.activeBombs}/${this.powerups.bombs} active)`);
-            }, 3000);
+            }, 1500);
             
             gameMap.bombs.set(bombId, bomb);
             gameMap.setTile(this.x, this.y, TILE_TYPES.BOMB);
@@ -63,7 +62,9 @@ export class Player {
         this.lives--;
         console.log(`Player ${this.id} took damage! Lives: ${this.lives}`);
         
+        // Player dies when lives reach 0 (not less than 0)
         if (this.lives <= 0) {
+            this.lives = 0; // Ensure lives don't go negative
             this.isAlive = false;
             console.log(`💀 Player ${this.id} has been eliminated!`);
         }

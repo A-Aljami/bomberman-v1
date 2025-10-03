@@ -460,23 +460,19 @@ window.addEventListener('beforeunload', () => {
               x: data.bomb.x,
               y: data.bomb.y,
               playerId: data.bomb.playerId,
-              timer: 3000, // 3 seconds
+              timer: 1500, 
               range: data.bomb.range || 2,
-              placedAt: data.bomb.placedAt
+              placedAt: data.bomb.placedAt || Date.now()
             };
             gameMap.bombs.set(bomb.id, bomb);
             
-            // Also update the tile to show the bomb
-            gameMap.setTile(data.bomb.x, data.bomb.y, TILE_TYPES.BOMB);
-            
-            // Show visual feedback for bomb placement
+            // Show bomb placement feedback
             showBombPlacementFeedback(data.bomb.x, data.bomb.y);
-            console.log(`Bomb placed at (${data.bomb.x}, ${data.bomb.y}) - screen updated`);
           }
           break;
         case 'bomb_exploded':
           // Remove bomb from map when it explodes
-          console.log(`Bomb ${data.bombId} exploded at ${data.x}, ${data.y}`);
+          console.log(`💥 Bomb ${data.bombId} exploded at ${data.x}, ${data.y}`);
           gameMap.bombs.delete(data.bombId);
           
           // Flag that visual update is needed
@@ -492,48 +488,73 @@ window.addEventListener('beforeunload', () => {
               gameMap.setTile(block.x, block.y, TILE_TYPES.EXPLOSION);
             });
             
-            // Clear explosion tiles after 0.5 second and set to empty
+            // Clear explosion tiles after EXACTLY 500ms
             setTimeout(() => {
               gameMap.setTile(data.x, data.y, TILE_TYPES.EMPTY);
               data.destroyedBlocks.forEach(block => {
                 gameMap.setTile(block.x, block.y, TILE_TYPES.EMPTY);
               });
-              game.needsVisualUpdate = true; // Flag for visual update
+              game.needsVisualUpdate = true;
             }, 500);
           } else {
             // Clear explosion at bomb center after 0.5 second
             setTimeout(() => {
               gameMap.setTile(data.x, data.y, TILE_TYPES.EMPTY);
-              game.needsVisualUpdate = true; // Flag for visual update
+              game.needsVisualUpdate = true;
             }, 500);
           }
-          
-          // Update affected players
-          if (data.affectedPlayers) {
+
+          // bombId format: "bomb_playerId_timestamp"
+          const bombOwner = data.bombId.split('_')[1];
+          console.log(`💣 Bomb owner: ${bombOwner}, Current player: ${currentPlayerId}`);
+
+          // Handle affected players - SKIP if this is the bomb owner's client
+          if (data.affectedPlayers && bombOwner !== currentPlayerId) {
+            console.log('🔄 Applying damage from SERVER (not bomb owner)');
+            
             data.affectedPlayers.forEach(affected => {
-                const player = game.players.get(affected.playerId);
-                if (player) {
-                    console.log(`Player ${affected.playerId} was affected by explosion`);
+              const player = game.players.get(affected.playerId);
+              if (player) {
+                console.log(`Player ${affected.playerId} affected by explosion`);
 
-                    // Decrement lives for affected player
-                    const wasAlive = player.takeDamage();
-                    console.log(`💀 Player ${affected.playerId} took damage! Lives remaining: ${player.lives}`);
-
-                    // Show damage feedback if it's the current player
-                    if (affected.playerId === currentPlayerId) {
-                      console.log(`💔 Player ${affected.playerId} took damage!`);
-                        showPlayerDamageFeedback(affected.playerId);
-                    }
+                // Create unique explosion ID
+                const explosionId = `explosion_${data.bombId}`;
+                
+                // Check if already damaged
+                if (!player.lastExplosionId) {
+                  player.lastExplosionId = new Set();
                 }
+                
+                if (player.lastExplosionId.has(explosionId)) {
+                  console.log(`⚠️ Player ${affected.playerId} already damaged by ${explosionId}, SKIPPING`);
+                  return;
+                }
+                
+                // Mark as damaged
+                player.lastExplosionId.add(explosionId);
+                console.log(`✅ Marked player ${affected.playerId} as damaged by ${explosionId}`);
+                
+                // Apply damage
+                player.takeDamage();
+                console.log(`💀 Player ${affected.playerId} took damage! Lives: ${player.lives}`);
+
+                // Show feedback for current player
+                if (affected.playerId === currentPlayerId) {
+                  console.log(`💔 Current player damaged by OTHER player's bomb`);
+                  showPlayerDamageFeedback(affected.playerId);
+                }
+              }
             });
             
-            // Check if game should end after all players have been processed
+            // Check game end
             setTimeout(() => {
               game.checkGameEnd();
-            }, 100); // Small delay to ensure all damage is processed
+            }, 100);
+          } else if (bombOwner === currentPlayerId) {
+            console.log(`🚫 SKIPPING server damage - this is bomb owner's client (damage already applied locally)`);
           }
 
-          console.log(`Bomb exploded - screen updated`);
+          console.log(`Bomb explosion processed`);
           break;
         case 'game_state_update':
           // Sync entire game state
@@ -597,7 +618,6 @@ window.addEventListener('beforeunload', () => {
             console.log(`Creating missing player ${serverPlayer.id} at (${serverPlayer.x}, ${serverPlayer.y})`);
             gamePlayer = new Player(serverPlayer.id, serverPlayer.x, serverPlayer.y, serverPlayer.name || `Player ${serverPlayer.id.slice(-4)}`);
             game.players.set(serverPlayer.id, gamePlayer);
-            //gameMap.addPlayer(serverPlayer.id, serverPlayer.x, serverPlayer.y, serverPlayer.name || `Player ${serverPlayer.id.slice(-4)}`);
           }
 
           if (gamePlayer && serverPlayer.id !== currentPlayerId) {
@@ -619,7 +639,7 @@ window.addEventListener('beforeunload', () => {
             x: serverBomb.x,
             y: serverBomb.y,
             playerId: serverBomb.playerId,
-            timer: 3000, // 3 seconds
+            timer: 1500, 
             range: 2,
             placedAt: serverBomb.placedAt
           };
