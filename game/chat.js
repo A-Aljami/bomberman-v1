@@ -20,6 +20,10 @@ export class ClientChat {
     }, 0);
   }
 
+  getShowChat(){
+    return this.showChat;
+  }
+
   renderChatPopup() {
     if (!this.showChat) return null;
 
@@ -116,7 +120,7 @@ export class ClientChat {
                 "button",
                 {
                   style:
-                    "background: #666; border: none; color: #fff; padding: 4px 8px; cursor: pointer;",
+                    "background: #666; border: none; color: #fff; padding: 4px 8px; cursor: pointer; display:none;",
                   onclick: () => this.toggleChat(),
                 },
                 "X"

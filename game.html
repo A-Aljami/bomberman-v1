@@ -23,9 +23,37 @@
     window.ClientChats.render = () => {
       const chatContainer = document.getElementById('chat-container');
       if (chatContainer) {
+        // Set chat active when rendering chat popup
+        chatActive = true;
         render(window.ClientChats.renderChatPopup(), chatContainer);
+        
+        // Add click handler to detect when chat is closed
+        const closeButton = chatContainer.querySelector('.chat-close-button');
+        if (closeButton) {
+          closeButton.onclick = () => {
+            chatActive = false;
+            // Resume game rendering
+            renderingActive = true;
+            lastRenderTime = performance.now();
+            requestAnimationFrame(continuousRenderLoop);
+          };
+        }
       }
     };
+
+    // Add chat toggle handler
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab') {
+        e.preventDefault(); // Prevent default tab behavior
+        chatActive = !chatActive; // Toggle chat state
+        if (!chatActive) {
+          // Resume game rendering when chat is closed
+          renderingActive = true;
+          lastRenderTime = performance.now();
+          requestAnimationFrame(continuousRenderLoop);
+        }
+      }
+    });
 
     function goBack() {
       window.location.href = "/";
@@ -153,12 +181,15 @@
     // ==================== CONTINUOUS RENDERING SYSTEM ====================
 let renderingActive = true;
 let lastRenderTime = 0;
-const RENDER_FPS = 30; // 30 FPS is sufficient for smooth updates
+let chatActive = false; // Track chat state
+const RENDER_FPS = 60; // Normal FPS for gameplay
+const CHAT_FPS = 10; // Lower FPS when chat is active
 const RENDER_INTERVAL = 1000 / RENDER_FPS;
+const CHAT_RENDER_INTERVAL = 1000 / CHAT_FPS;
 
 // Continuous rendering loop - this ensures the game always displays current state
 function continuousRenderLoop(currentTime) {
-  if (!renderingActive) return;
+  if (!renderingActive || chatActive) return;
   
   // Throttle rendering to maintain consistent FPS
   if (currentTime - lastRenderTime >= RENDER_INTERVAL) {
@@ -170,7 +201,7 @@ function continuousRenderLoop(currentTime) {
 }
 
 // Start continuous rendering immediately
-console.log('🎨 Starting continuous rendering at', RENDER_FPS, 'FPS');
+console.log('Starting continuous rendering at', RENDER_FPS, 'FPS');
 requestAnimationFrame(continuousRenderLoop);
 
 // Pause/resume rendering based on tab visibility
