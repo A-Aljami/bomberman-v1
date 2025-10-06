@@ -1,3 +1,5 @@
+import { customEvents } from './custom-events';
+
 class Element {
     constructor(tag, attrs = {}, children = []) {
         this.tag = tag;
@@ -35,9 +37,9 @@ class Element {
                 // Skip key attribute as it's used internally
                 return;
             } else if (key.startsWith('on')) {
-                // Handle events
+                // Handle events via custom-events
                 const eventName = key.slice(2).toLowerCase();
-                this.element.addEventListener(eventName, value);
+                customEvents.addListener(this.element, eventName, value);
             } else {
                 this.element.setAttribute(key, value);
             }
@@ -48,11 +50,11 @@ class Element {
     updateAttrs(newAttrs) {
         const oldAttrs = this.attrs;
 
-        // Remove old event listeners
+        // Remove old event listeners via custom-events
         Object.entries(oldAttrs).forEach(([key, value]) => {
             if (key.startsWith('on')) {
                 const eventName = key.slice(2).toLowerCase();
-                this.element.removeEventListener(eventName, value);
+                customEvents.removeListener(this.element, eventName, value);
             }
         });
 

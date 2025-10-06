@@ -1,3 +1,5 @@
+import { customEvents } from './custom-events';
+
 class EventBus {
     constructor() {
         this.events = new Map();
@@ -65,10 +67,10 @@ const eventHandlers = {
         };
     },
 
-    // Create a custom event handler with automatic cleanup
+    // Create a custom event handler with automatic cleanup via custom-events
     createHandler(element, eventName, handler, options = {}) {
-        const { debounce: debounceTime, throttle: throttleTime } = options;
-        
+        const { debounce: debounceTime, throttle: throttleTime, once, passive } = options;
+
         let finalHandler = handler;
         if (debounceTime) {
             finalHandler = this.debounce(handler, debounceTime);
@@ -76,10 +78,11 @@ const eventHandlers = {
             finalHandler = this.throttle(handler, throttleTime);
         }
 
-        element.addEventListener(eventName, finalHandler);
-        
-        // Return cleanup function
-        return () => element.removeEventListener(eventName, finalHandler);
+        // Use custom-events manager
+        customEvents.addListener(element, eventName, finalHandler, { once, passive });
+
+        // Return cleanup function using custom-events
+        return () => customEvents.removeListener(element, eventName, finalHandler);
     }
 };
 

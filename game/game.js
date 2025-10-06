@@ -2,8 +2,8 @@ import { GameMap, TILE_TYPES } from './map.js';
 import { Player } from './player.js';
 
 export class BombermanGame {
-    constructor() {
-        this.map = new GameMap(15, 13);
+    constructor(disableMapGeneration = false) {
+        this.map = new GameMap(15, 13, !disableMapGeneration);
         this.players = new Map();
         this.gameState = 'waiting'; // waiting, playing, finished
         this.lastUpdate = 0;
@@ -75,8 +75,9 @@ export class BombermanGame {
         // Clear bomb tile and set explosion at bomb center
         this.map.setTile(x, y, TILE_TYPES.EXPLOSION);
         
-        // Track destroyed blocks and affected players
+        // Track destroyed blocks, spawned powerups, and affected players
         const destroyedBlocks = [];
+        const spawnedPowerups = [];
         const affectedPlayers = [];
         const explosionTiles = [{x, y}]; // Track all explosion positions
         
@@ -109,7 +110,8 @@ export class BombermanGame {
                     if (Math.random() < 0.2) {
                         const powerupType = Math.floor(Math.random() * 3);
                         const powerupTile = TILE_TYPES.POWERUP_BOMB + powerupType;
-                        // Set powerup after a short delay to show explosion first
+                        // Record and set powerup after a short delay to show explosion first
+                        spawnedPowerups.push({ x: explosionX, y: explosionY, tile: powerupTile });
                         setTimeout(() => {
                             this.map.setTile(explosionX, explosionY, powerupTile);
                         }, 500);
@@ -141,7 +143,7 @@ export class BombermanGame {
         
         // Notify server about bomb explosion if callback is set
         if (this.onBombExploded) {
-            this.onBombExploded(bomb.id, x, y, destroyedBlocks, affectedPlayers);
+            this.onBombExploded(bomb.id, x, y, destroyedBlocks, affectedPlayers, spawnedPowerups);
         }
     }
     

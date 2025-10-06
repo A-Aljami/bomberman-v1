@@ -1,3 +1,5 @@
+import { customEvents } from './custom-events';
+
 class Router {
     constructor(routes = {}) {
         this.routes = routes;
@@ -7,8 +9,8 @@ class Router {
         // Bind the handleRoute method to this instance
         this.handleRoute = this.handleRoute.bind(this);
 
-        // Listen for popstate events (browser back/forward)
-        window.addEventListener('popstate', this.handleRoute);
+        // Listen for popstate events (browser back/forward) via custom-events
+        customEvents.addListener(window, 'popstate', this.handleRoute);
     }
 
     // Initialize router with container

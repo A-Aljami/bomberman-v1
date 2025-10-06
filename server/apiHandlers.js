@@ -1,5 +1,5 @@
 // API handlers for HTTP endpoints
-import { gameState, sharedGameMap, generateSharedMap, setSharedGameMap } from './gameState.js';
+import { gameState, getSharedGameMap } from './gameState.js';
 
 // Store SSE clients
 let sseClients = [];
@@ -86,13 +86,14 @@ export function handleGameStateHTTP(req, res) {
 
 // Handle shared game map request via HTTP GET
 export function handleGameMapHTTP(req, res) {
-    // Generate shared map if it doesn't exist yet
-    if (!sharedGameMap) {
-        console.log('HTTP: Generating new shared game map');
-        setSharedGameMap(generateSharedMap());
-    }
+    // Get lobbyId from query parameter or default to 'lobby1'
+    const url = new URL(req.url, `http://localhost:3000`);
+    const lobbyId = url.searchParams.get('lobbyId') || 'lobby1';
     
-    console.log(`HTTP: Sending shared game map (${sharedGameMap.length}x${sharedGameMap[0].length})`);
+    // Get or create shared map for this specific lobby
+    const sharedGameMap = getSharedGameMap(lobbyId);
+    
+    console.log(`HTTP: Sending shared game map for lobby ${lobbyId} (${sharedGameMap.length}x${sharedGameMap[0].length})`);
     
     res.writeHead(200, {
         'Content-Type': 'application/json',
@@ -104,6 +105,7 @@ export function handleGameMapHTTP(req, res) {
         map: sharedGameMap,
         width: 15,
         height: 13,
+        lobbyId: lobbyId,
         generated: Date.now()
     }));
 }

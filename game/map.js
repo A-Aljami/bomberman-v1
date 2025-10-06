@@ -16,14 +16,24 @@ export const TILE_TYPES = {
 
 // Basic 2D array map class
 export class GameMap {
-  constructor(width = 15, height = 13) {
+  constructor(width = 15, height = 13, generateMap = true) {
     this.width = width;
     this.height = height;
     this.tiles = [];
     this.players = new Map(); // playerId -> {x, y, lives, powerups}
     this.bombs = new Map(); // bombId -> {x, y, timer, owner, range}
 
-    this.initMap();
+    if (generateMap) {
+      this.initMap();
+    } else {
+      // Create empty 2D array without generating walls/blocks
+      for (let y = 0; y < this.height; y++) {
+        this.tiles[y] = [];
+        for (let x = 0; x < this.width; x++) {
+          this.tiles[y][x] = TILE_TYPES.EMPTY;
+        }
+      }
+    }
   }
 
   // Initialize the 2D array
@@ -52,6 +62,13 @@ export class GameMap {
     for (let y = 0; y < this.height; y++) {
       this.tiles[y][0] = TILE_TYPES.WALL;
       this.tiles[y][this.width - 1] = TILE_TYPES.WALL;
+    }
+
+    // Internal grid pattern - indestructible walls at even coordinates
+    for (let y = 2; y < this.height - 2; y += 2) {
+      for (let x = 2; x < this.width - 2; x += 2) {
+        this.tiles[y][x] = TILE_TYPES.WALL;
+      }
     }
   }
 

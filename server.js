@@ -9,6 +9,7 @@ import { WebSocketServer } from 'ws';  // Change this line
 import { PORT } from './server/config.js';
 import { handlePlayerMoveHTTP, handleGameStateHTTP, handleGameMapHTTP, handleSSE } from './server/apiHandlers.js';
 import { serveFile } from './server/fileServer.js';
+import { clearSharedGameMap } from './server/gameState.js';
 
 import { Server_Chat } from "./server/chat.js";
 
@@ -563,6 +564,10 @@ function handleStartGame(ws, data) {
         return;
     }
     
+    // Clear the cached map so a new random map is generated for this game
+    clearSharedGameMap(data.lobbyId);
+    console.log(`🎮 Starting new game in lobby ${data.lobbyId} - map cache cleared`);
+    
     lobby.status = 'in_game';
     
     broadcastToLobby(data.lobbyId, {
@@ -647,7 +652,8 @@ function handleBombExploded(ws, data) {
             x: data.x,
             y: data.y,
             destroyedBlocks: data.destroyedBlocks || [],
-            affectedPlayers: data.affectedPlayers || []
+            affectedPlayers: data.affectedPlayers || [],
+            spawnedPowerups: data.spawnedPowerups || []
         }, ws);
     }
 }

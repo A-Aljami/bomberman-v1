@@ -14,6 +14,7 @@
 
   <script type="module">
     import { createElement, render } from "./framework/index.js";
+    import { customEvents } from "./framework/custom-events.js";
     import { BombermanGame, TILE_TYPES, Player } from "./game/index.js";
     import { ClientChats } from "./game/lobby.js";
 
@@ -42,7 +43,7 @@
     };
 
     // Add chat toggle handler
-    document.addEventListener('keydown', (e) => {
+    customEvents.addListener(document, 'keydown', (e) => {
       if (e.key === 'Tab') {
         e.preventDefault(); // Prevent default tab behavior
         chatActive = !chatActive; // Toggle chat state
@@ -108,13 +109,20 @@
     }
 
     
-    // Create game instance (not just map)
-    window.game = new BombermanGame();
-      window.game.players = window.game.players;
+    // Create game instance with empty map (no generation)
+    console.log('🎮 Creating BombermanGame with map generation disabled...');
+    window.game = new BombermanGame(true); // Disable map generation
+    window.game.players = window.game.players;
     let gameMap = window.game.map; // Access the map from the game instance
+    console.log('🗺️ Initial gameMap state:', {
+      tiles: gameMap.tiles,
+      tilesLength: gameMap.tiles ? gameMap.tiles.length : 'undefined',
+      width: gameMap.width,
+      height: gameMap.height
+    });
     
     // Set up callback to notify server when bombs explode
-    game.onBombExploded = (bombId, x, y, destroyedBlocks, affectedPlayers) => {
+    game.onBombExploded = (bombId, x, y, destroyedBlocks, affectedPlayers, spawnedPowerups) => {
         console.log(`💥 Bomb ${bombId} exploded at (${x}, ${y})`);
         console.log('Destroyed blocks:', destroyedBlocks);
         console.log('Affected players:', affectedPlayers);
@@ -138,7 +146,8 @@
                 x: x,
                 y: y,
                 destroyedBlocks: destroyedBlocks,
-                affectedPlayers: formattedAffectedPlayers
+                affectedPlayers: formattedAffectedPlayers,
+                spawnedPowerups: spawnedPowerups
             }));
             console.log('💥 Bomb explosion sent to server');
         } else {
@@ -149,31 +158,67 @@
     // Load shared map from server
     async function loadSharedMap() {
       try {
-        console.log('Loading shared map from server...');
-        const response = await fetch('/api/game-map');
+        console.log(`🗺️ Loading shared map from server for lobby: ${lobbyId}`);
+        const response = await fetch(`/api/game-map?lobbyId=${lobbyId}`);
         if (response.ok) {
           const mapData = await response.json();
-          console.log('Received shared map from server:', mapData);
+          console.log('📦 Received map data from server:', {
+            lobbyId: mapData.lobbyId,
+            width: mapData.width,
+            height: mapData.height,
+            firstRow: mapData.map[0],
+            secondRow: mapData.map[1],
+            thirdRow: mapData.map[2]
+          });
 
-          // Replace the locally generated map with the server map
+          // Replace the empty map with the server map
           gameMap.tiles = mapData.map;
+          gameMap.width = mapData.width;
+          gameMap.height = mapData.height;
+          
           console.log('✅ Shared map loaded successfully');
+          console.log('📐 Map dimensions:', gameMap.width, 'x', gameMap.height);
+          console.log('🎯 First 3 rows of loaded map:', gameMap.tiles.slice(0, 3));
+          console.log('🔍 gameMap.tiles is array?', Array.isArray(gameMap.tiles));
+          console.log('🔍 gameMap.tiles length:', gameMap.tiles.length);
+          console.log('🔍 game.map === gameMap?', game.map === gameMap);
 
           // Re-render the game with the new map
           updateGame();
+          return true; // Return success
         } else {
           console.error('❌ Failed to load shared map from server');
+          return false; // Return failure
         }
       } catch (error) {
         console.error('❌ Error loading shared map:', error);
+        return false; // Return failure
       }
     }
 
-    // Start the game so bombs can be placed
-    game.startGame();
+    // Check if we have lobby information and get lobbyId FIRST
+    const lobbyInfo = localStorage.getItem('bomberman_lobby');
+    let currentLobby = null;
+    let players = [];
+    let currentPlayerId = null;
+    let lobbyId = 'lobby1'; // Default lobby
+    
+    if (lobbyInfo) {
+      try {
+        const parsedLobby = JSON.parse(lobbyInfo);
+        lobbyId = parsedLobby.lobbyId || 'lobby1';
+        currentPlayerId = parsedLobby.playerId;
+        console.log('📋 Loaded lobby info:', { lobbyId, playerId: currentPlayerId });
+      } catch (e) {
+        console.error('Error parsing lobby info:', e);
+      }
+    }
 
-    // Load the shared map after game initialization
-    loadSharedMap();
+    // Load the shared map first, then start the game
+    loadSharedMap().then(() => {
+      // Start the game after map is loaded
+      game.startGame();
+    });
 
     connectGameWebSocket();
 
@@ -205,7 +250,7 @@ console.log('Starting continuous rendering at', RENDER_FPS, 'FPS');
 requestAnimationFrame(continuousRenderLoop);
 
 // Pause/resume rendering based on tab visibility
-document.addEventListener('visibilitychange', () => {
+customEvents.addListener(document, 'visibilitychange', () => {
   if (document.hidden) {
     renderingActive = false;
     console.log('🛑 Rendering paused (tab hidden)');
@@ -218,17 +263,10 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // Stop rendering on page unload
-window.addEventListener('beforeunload', () => {
+customEvents.addListener(window, 'beforeunload', () => {
   renderingActive = false;
 });
 // ==================== END CONTINUOUS RENDERING SYSTEM ====================
-
-    // Check if we have lobby information
-    const lobbyInfo = localStorage.getItem('bomberman_lobby');
-    let currentLobby = null;
-    let players = [];
-    let currentPlayerId = null;
-    let lobbyId = 'lobby1'; // Default lobby
 
     console.table(window.ClientChats)
 
@@ -243,8 +281,7 @@ window.addEventListener('beforeunload', () => {
       try {
         const lobby = JSON.parse(lobbyInfo);
         players = lobby.players || [];
-        currentPlayerId = lobby.playerId;
-        lobbyId = lobby.lobbyId || 'lobby1';
+        // currentPlayerId and lobbyId already set above
         console.log('Lobby info loaded:', lobby);
         if (!checkPlayerIsInLobby(lobby)) window.location.href="/"
       } catch (e) {
@@ -519,11 +556,17 @@ window.addEventListener('beforeunload', () => {
               gameMap.setTile(block.x, block.y, TILE_TYPES.EXPLOSION);
             });
             
-            // Clear explosion tiles after EXACTLY 500ms
+            // After 500ms, clear explosions and place spawned powerups (if any)
             setTimeout(() => {
               gameMap.setTile(data.x, data.y, TILE_TYPES.EMPTY);
               data.destroyedBlocks.forEach(block => {
-                gameMap.setTile(block.x, block.y, TILE_TYPES.EMPTY);
+                // Check if a powerup was spawned at this block
+                const pu = (data.spawnedPowerups || []).find(p => p.x === block.x && p.y === block.y);
+                if (pu) {
+                  gameMap.setTile(block.x, block.y, pu.tile);
+                } else {
+                  gameMap.setTile(block.x, block.y, TILE_TYPES.EMPTY);
+                }
               });
               game.needsVisualUpdate = true;
             }, 500);
@@ -593,11 +636,11 @@ window.addEventListener('beforeunload', () => {
           syncGameState(data.gameState);
           break;
         case 'game_start':
-          // Game is starting, load the shared map
-          console.log('Game starting with shared map:', data.gameState);
-          if (data.gameState && data.gameState.map) {
-            loadServerMap(data.gameState.map);
-          }
+          // Game is starting, reload the map to get a fresh random map
+          console.log('🎮 Game starting! Reloading map for new game...');
+          loadSharedMap().then(() => {
+            console.log('✅ New game map loaded successfully');
+          });
           currentLobby= data;
           console.log("Lobby data", currentLobby);
           break;
@@ -1125,8 +1168,18 @@ window.addEventListener('beforeunload', () => {
     // Create map with players as tiles
     function createMapWithPlayers() {
       console.log("Rendering map...");
+      console.log("Map tiles array:", gameMap.tiles);
+      console.log("Map tiles length:", gameMap.tiles ? gameMap.tiles.length : 'undefined');
       console.log("Bombs collection:", gameMap.bombs);
       console.log("Bombs size:", gameMap.bombs.size);
+
+      // Safety check - if tiles is not an array or is empty, return empty map
+      if (!gameMap.tiles || !Array.isArray(gameMap.tiles) || gameMap.tiles.length === 0) {
+        console.error("❌ Map tiles is empty or not an array!");
+        return createElement("div", { className: "map-container" }, [
+          createElement("div", { className: "loading-message" }, "Loading map...")
+        ]);
+      }
 
       const mapRows = gameMap.tiles.map((row, y) => {
         const tiles = row.map((tile, x) => {
@@ -1253,7 +1306,7 @@ window.addEventListener('beforeunload', () => {
     let bombCooldownTimer = null;
 
     // Add keyboard controls
-    document.addEventListener("keydown", (event) => {
+    customEvents.addListener(document, "keydown", (event) => {
       const key = event.key.toLowerCase();
       
       // ESC key to toggle pause menu
@@ -1306,10 +1359,11 @@ window.addEventListener('beforeunload', () => {
         if (key === "a") movePlayer(currentPlayerId, -1, 0);
         if (key === "s") movePlayer(currentPlayerId, 0, 1);
         if (key === "d") movePlayer(currentPlayerId, 1, 0);
-        if (key === " " && canBomb && player && 
-            (!player.powerups || player.activeBombs < player.powerups.bombs)) {
+        if (key === " ") {
           event.preventDefault(); // Prevent page scrolling
-          console.log(`Placing bomb for ${currentPlayerId}...`);
+          if (canBomb && player && 
+              (!player.powerups || player.activeBombs < player.powerups.bombs)) {
+            console.log(`Placing bomb for ${currentPlayerId}...`);
           const bombId = game.placeBomb(currentPlayerId);
           console.log("Bomb placed:", bombId);
           if (bombId) {
@@ -1342,6 +1396,7 @@ window.addEventListener('beforeunload', () => {
               console.warn('WebSocket not available for bomb placement notification');
             }
             
+          }
           }
         }
     }
@@ -1418,7 +1473,7 @@ window.addEventListener('beforeunload', () => {
             }
         }, 1000);
     }
-      window.addEventListener('beforeunload', () => {
+      customEvents.addListener(window, 'beforeunload', () => {
           sessionStorage.setItem('player_left_game', 'true');
 
           const lobbyInfo = JSON.parse(localStorage.getItem('bomberman_lobby') || '{}');
@@ -1432,7 +1487,7 @@ window.addEventListener('beforeunload', () => {
           }
         });
 
-        window.addEventListener('load', () => {
+        customEvents.addListener(window, 'load', () => {
           if (sessionStorage.getItem('player_left_game')) {
             sessionStorage.removeItem('player_left_game');
 

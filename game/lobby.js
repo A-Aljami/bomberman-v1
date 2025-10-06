@@ -1,4 +1,5 @@
 import { createElement, render } from "../framework/index.js";
+import { customEvents } from "../framework/custom-events.js";
 import { ClientChat } from "./chat.js";
 
 export const ClientChats = new ClientChat(null, null, null);
@@ -34,7 +35,7 @@ export class LobbySystem {
   }
 
   setupEventListeners() {
-    document.addEventListener("keydown", (e) => {
+    customEvents.addListener(document, "keydown", (e) => {
       if (this.state === "game") {
         this.handleGameInput(e);
       }
@@ -42,7 +43,7 @@ export class LobbySystem {
       if (e.key.toLocaleLowerCase() === "tab") {
         this.showChatPopUp();
       }
-    });
+      });
   }
 
   connectWebSocket() {

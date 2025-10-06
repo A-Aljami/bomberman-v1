@@ -2,6 +2,7 @@ import { Element, createElement, render, updateElement, createTextElement, creat
 import { Store, store } from './state';
 import { Router, router } from './router';
 import { EventBus, eventBus, eventHandlers } from './event';
+import { customEvents, customEventTypes } from './custom-events';
 
 // Export all framework components
 export {
@@ -24,7 +25,9 @@ export {
     // Events
     EventBus,
     eventBus,
-    eventHandlers
+    eventHandlers,
+    customEvents,
+    customEventTypes
 };
 
 // Export a default object with commonly used components
@@ -37,5 +40,7 @@ export default {
     store,
     router,
     eventBus,
-    eventHandlers
+    eventHandlers,
+    customEvents,
+    customEventTypes
 };
