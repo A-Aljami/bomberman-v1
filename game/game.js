@@ -196,11 +196,10 @@ export class BombermanGame {
     
     // Check if game should end
     checkGameEnd() {
-        const alivePlayers = Array.from(this.players.values()).filter(p => p.isAlive);
-        if (alivePlayers.length <= 1) {
-            this.gameState = 'finished';
-            this.winner = alivePlayers[0] || null;
-        }
+        // Client-side game end detection is disabled
+        // The server handles game end detection and sends 'game_ended' messages
+        // This prevents issues with 3-4 player games where local player sync is incomplete
+        console.log('Client-side game end check disabled - server handles this');
     }
     
     // Move player

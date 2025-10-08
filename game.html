@@ -620,10 +620,6 @@ customEvents.addListener(window, 'beforeunload', () => {
               }
             });
             
-            // Check game end
-            setTimeout(() => {
-              game.checkGameEnd();
-            }, 100);
           } else if (bombOwner === currentPlayerId) {
             console.log(`🚫 SKIPPING server damage - this is bomb owner's client (damage already applied locally)`);
           }
@@ -1512,7 +1508,6 @@ customEvents.addListener(window, 'beforeunload', () => {
             currentPlayer.lives = 0;
             currentPlayer.isAlive = false;
             console.log(`Player ${currentPlayerId} is now dead`);
-            game.checkGameEnd();
         }
     };
 
