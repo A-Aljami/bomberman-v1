@@ -627,9 +627,13 @@ customEvents.addListener(window, 'beforeunload', () => {
           console.log(`Bomb explosion processed`);
           break;
         case 'game_state_update':
-          // Sync entire game state
-          console.log('Syncing game state:', data.gameState);
-          syncGameState(data.gameState);
+          // Only sync players and bombs during gameplay, not the map
+          console.log('Syncing game state (preserving map):', data.gameState);
+          const gameStateWithoutMap = { ...data.gameState };
+          if (game.gameState === 'playing') {
+            delete gameStateWithoutMap.map; // Don't sync map during gameplay
+          }
+          syncGameState(gameStateWithoutMap);
           break;
         case 'game_start':
           // Game is starting, reload the map to get a fresh random map
@@ -717,8 +721,9 @@ customEvents.addListener(window, 'beforeunload', () => {
         });
       }
 
-      // Update map if provided
-      if (gameState.map) {
+      // Only update map if game hasn't started yet
+      if (gameState.map && game.gameState !== 'playing') {
+        console.log('Loading initial map state');
         loadServerMap(gameState.map);
       }
     }
@@ -738,23 +743,32 @@ customEvents.addListener(window, 'beforeunload', () => {
 
     // Add players from lobby if available
     if (players.length > 0) {
-      players.forEach((player, index) => {
+      players.forEach((player) => {
         let x, y;
-        switch (index) {
-          case 0: // First player - top-left
-            x = 1; y = 1;
-            break;
-          case 1: // Second player - top-right
-            x = 13; y = 1;
-            break;
-          case 2: // Third player - bottom-left
-            x = 1; y = 11;
-            break;
-          case 3: // Fourth player - bottom-right
-            x = 13; y = 11;
-            break;
-          default:
-            x = 1; y = 1;
+        // Get spawn position based on avatar name or index
+        const spawnPositions = {
+          'player1': { x: 1, y: 1 },      // Top-left
+          'player2': { x: 13, y: 1 },     // Top-right
+          'player3': { x: 1, y: 11 },     // Bottom-left
+          'player4': { x: 13, y: 11 }     // Bottom-right
+        };
+        
+        // First try to get position from avatar
+        if (player.avatar && spawnPositions[player.avatar]) {
+          x = spawnPositions[player.avatar].x;
+          y = spawnPositions[player.avatar].y;
+        } else {
+          // Fallback to index-based positioning
+          const playerIndex = players.indexOf(player);
+          const positions = [
+            { x: 1, y: 1 },    // First player: top-left
+            { x: 13, y: 1 },   // Second player: top-right
+            { x: 1, y: 11 },   // Third player: bottom-left
+            { x: 13, y: 11 }   // Fourth player: bottom-right
+          ];
+          const position = positions[playerIndex] || positions[0];
+          x = position.x;
+          y = position.y;
         }
 
         gameMap.addPlayer(player.id, x, y, player.name);
