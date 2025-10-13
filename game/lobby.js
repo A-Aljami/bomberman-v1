@@ -415,7 +415,13 @@ export class LobbySystem {
         this.startTimer
           ? createElement("p", {}, `Starting game in: ${this.counter}`)
           : null,
-        createElement("p", {}, `Status: ${!this.startTimer ? this.currentLobby.status : "Starting..."}`),
+        createElement(
+          "p",
+          {},
+          `Status: ${
+            !this.startTimer ? this.currentLobby.status : "Starting..."
+          }`
+        ),
       ]),
       createElement("div", { className: "players-list" }, [
         createElement("h3", {}, "Players:"),
@@ -475,6 +481,13 @@ export class LobbySystem {
             "Leave Lobby"
           ),
         ].filter(Boolean)
+      ),
+      createElement(
+        "span",
+        {
+          className: `h3`,
+        },
+        "HINT: PRESS TAB TO SEE CHAT"
       ),
       ClientChats.renderChatPopup(),
     ]);

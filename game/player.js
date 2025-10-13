@@ -59,7 +59,7 @@ export class Player {
     
     // Take damage
     takeDamage() {
-        this.lives--;
+        //this.lives--;
         console.log(`Player ${this.id} took damage! Lives: ${this.lives}`);
         
         // Player dies when lives reach 0 (not less than 0)

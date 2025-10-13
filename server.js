@@ -139,21 +139,23 @@ function getOrCreateLobby(lobbyId) {
 
 let liveTimer= null;
 let countdown = null;
-function handleTimer(ws,data) {
+function handleTimer(ws, data) {
   const lobby = lobbies.get(data.lobbyId);
   if (!lobby) return;
-    console.table(lobby)
+  if (lobby.status !== "Waiting for players...") {
+    console.log(`🚫 Skipping timer: Lobby status is ${lobby.status}`);
+    return;
+  }
   const numPlayers = lobby.players.length;
-  if (numPlayers == 3) {
+  if (numPlayers === 3) {
     liveTimer = setTimeout(() => {
       startCountdown(ws, lobby, data);
     }, 20000);
-  }else if (numPlayers == 4 ) {
-        if(liveTimer) clearTimeout(liveTimer);
-        startCountdown(ws, lobby, data);
+  } else if (numPlayers === 4) {
+    if (liveTimer) clearTimeout(liveTimer);
+    startCountdown(ws, lobby, data);
   }
 }
-
 
 function startCountdown(ws, lobby, data) {
   if (lobby.startTimer) return; // prevent double start
@@ -545,14 +547,16 @@ function handlePlayerReady(ws, data) {
 function handleStartGame(ws, data) {
     const lobby = lobbies.get(data.lobbyId);
     if (!lobby) return;
-    
-    if (lobby.players.length < 2) {
-        ws.send(JSON.stringify({
-            type: 'error',
-            message: 'Need at least 2 players to start'
-        }));
+    if (lobby.status == "in_game") return;
+      if (lobby.players.length < 2) {
+        ws.send(
+          JSON.stringify({
+            type: "error",
+            message: "Need at least 2 players to start",
+          })
+        );
         return;
-    }
+      }
     
     if (!lobby.players.every(p => p.ready)) {
         /*
@@ -611,51 +615,89 @@ function handlePlaceBomb(ws, data) {
         }, ws);
     }
 }
-
+let explodeBomb = [];
 function handleBombExploded(ws, data) {
-    if (ws.lobbyId) {
-        console.log(`💥 Bomb ${data.bombId} exploded at (${data.x}, ${data.y})`);
-        
-        // Check for end game conditions
-        const lobby = lobbies.get(ws.lobbyId);
-        if (lobby && data.affectedPlayers) {
-            // Update player lives in lobby state
-            data.affectedPlayers.forEach(affected => {
-                const lobbyPlayer = lobby.players.find(p => p.id === affected.playerId);
-                if (lobbyPlayer) {
-                    lobbyPlayer.lives = (lobbyPlayer.lives || 3) - 1;
-                    lobbyPlayer.isAlive = lobbyPlayer.lives > 0;
-                    console.log(`Player ${affected.playerId} now has ${lobbyPlayer.lives} lives`);
-                }
-            });
-            
-            // Check if game should end
-            const alivePlayers = lobby.players.filter(p => p.isAlive !== false && (p.lives || 3) > 0);
-            console.log(`Alive players: ${alivePlayers.length}`);
-            
-            if (alivePlayers.length <= 1) {
-                const winner = alivePlayers[0] || null;
-                console.log(`🎮 Game ended! Winner: ${winner ? winner.name : 'No one'}`);
-                
-                // Broadcast end game to all players
-                broadcastToLobby(ws.lobbyId, {
-                    type: 'game_ended',
-                    winner: winner,
-                    alivePlayers: alivePlayers
-                });
-            }
+  if (ws.lobbyId) {
+    console.log(`💥 Bomb ${data.bombId} exploded at (${data.x}, ${data.y})`);
+
+    //WHEN A BOMB EXPLODE ALL THE OTHER BOMBS IN OTHER PLAYERS GAME WILL EXPLODE, THUS PROCESS ONLY ONCE
+    if(explodeBomb.includes(data.bombId)) return;
+    explodeBomb.push(data.bombId);
+    let updatedPlayers = [];
+    let alivePlayers = [];
+    
+    // Check for end game conditions
+    const lobby = lobbies.get(ws.lobbyId);
+    if (lobby) {
+      if (data.affectedPlayers) {
+      // Update player lives in lobby state and prepare updated player states
+      updatedPlayers = data.affectedPlayers.map((affected) => {
+        const lobbyPlayer = lobby.players.find(
+          (p) => p.id === affected.playerId
+        );
+        if (lobbyPlayer) {
+          lobbyPlayer.lives = (lobbyPlayer.lives || 3) - 1;
+          lobbyPlayer.isAlive = lobbyPlayer.lives > 0;
+          console.log(
+            `Player ${affected.playerId} now has ${lobbyPlayer.lives} lives (isAlive: ${lobbyPlayer.isAlive})`
+          );
+
+          return {
+            playerId: lobbyPlayer.id,
+            x: affected.x,
+            y: affected.y,
+            lives: lobbyPlayer.lives,
+            isAlive: lobbyPlayer.isAlive,
+            name: lobbyPlayer.name,
+          };
         }
-        
-        broadcastToLobby(ws.lobbyId, {
-            type: 'bomb_exploded',
-            bombId: data.bombId,
-            x: data.x,
-            y: data.y,
-            destroyedBlocks: data.destroyedBlocks || [],
-            affectedPlayers: data.affectedPlayers || [],
-            spawnedPowerups: data.spawnedPowerups || []
-        }, ws);
+        return affected;
+      });
     }
+
+      // Check if game should end
+      alivePlayers = lobby.players.filter(
+        (p) => p.isAlive !== false && (p.lives || 3) > 0
+      );
+      console.log(`Alive players: ${alivePlayers.length}`);
+
+      if (alivePlayers.length <= 1) {
+        const winner = alivePlayers[0] || null;
+        console.log(
+          `🎮 Game ended! Winner: ${winner ? winner.name : "No one"}`
+        );
+
+        // Broadcast end game to all players
+        broadcastToLobby(ws.lobbyId, {
+          type: "game_ended",
+          winner: winner,
+          alivePlayers: alivePlayers,
+        });
+      }
+    }
+
+    // Send bomb explosion with updated player states
+    broadcastToLobby(
+      ws.lobbyId,
+      {
+        type: "bomb_exploded",
+        bombId: data.bombId,
+        x: data.x,
+        y: data.y,
+        destroyedBlocks: data.destroyedBlocks || [],
+        affectedPlayers: updatedPlayers,
+        alivePlayers: alivePlayers.map((p) => ({
+          id: p.id,
+          lives: p.lives,
+          isAlive: p.isAlive,
+          name: p.name,
+        })),
+        spawnedPowerups: data.spawnedPowerups || [],
+      }    
+    );
+  }
 }
+
+
 
 console.log('🔌 WebSocket server set up on /ws');

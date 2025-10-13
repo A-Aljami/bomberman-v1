@@ -10,10 +10,46 @@ export class BombermanGame {
         this.fps = 60;
         this.frameTime = 1000 / this.fps;
         this.needsVisualUpdate = false; // Flag to indicate if visual update is needed
-        
-        //this.initPlayers();
     }
     
+    //unused keep incase
+    syncPlayersFromServer(serverPlayers) {
+        console.log('🔄 Syncing players from server:', serverPlayers);
+        
+        // Create a Set of server player IDs for quick lookup
+        const serverPlayerIds = new Set(serverPlayers.map(p => p.id));
+        
+        // Remove players that don't exist on server
+        for (const [playerId, player] of this.players) {
+            if (!serverPlayerIds.has(playerId)) {
+                console.log(`🗑️ Removing player ${playerId} (not on server)`);
+                this.players.delete(playerId);
+            }
+        }
+        
+        // Add/update players from server
+        serverPlayers.forEach(serverPlayer => {
+            let localPlayer = this.players.get(serverPlayer.id);
+            
+            if (!localPlayer) {
+                // Create new player
+                console.log(`➕ Creating player ${serverPlayer.id} from server`);
+                localPlayer = new Player(serverPlayer.id, serverPlayer.x, serverPlayer.y, serverPlayer.name);
+                this.players.set(serverPlayer.id, localPlayer);
+            }
+            
+            // Update player state from server
+            localPlayer.lives = serverPlayer.lives;
+            localPlayer.isAlive = serverPlayer.isAlive;
+            localPlayer.x = serverPlayer.x;
+            localPlayer.y = serverPlayer.y;
+            
+            console.log(`✅ Synced player ${serverPlayer.id}: (${serverPlayer.x}, ${serverPlayer.y}), lives: ${serverPlayer.lives}`);
+        });
+        
+        console.log(`🎯 Final player count: ${this.players.size}`);
+    }
+
     // Initialize players in corners
     initPlayers() {
         const corners = [
@@ -121,14 +157,31 @@ export class BombermanGame {
             }
         });
 
-        // NEW: Check for player damage on all explosion tiles immediately
-        const explosionId = `explosion_${bomb.id}_${Date.now()}`;
-        explosionTiles.forEach(pos => {
-            const playerDamaged = this.damagePlayersAt(pos.x, pos.y, explosionId);
-            if (playerDamaged) {
-                affectedPlayers.push({x: pos.x, y: pos.y, playerId: playerDamaged.id});
+        // NEW: Debug player detection
+        console.log('🔍 Explosion detection - Current players:');
+        this.players.forEach((player, playerId) => {
+            console.log(`   Player ${playerId}: (${player.x}, ${player.y}), alive: ${player.isAlive}`);
+        });
+
+        explosionTiles.forEach((pos) => {
+            console.log(`🔍 Checking explosion at (${pos.x}, ${pos.y})`);
+            let foundPlayer = false;
+            
+            for (const player of this.players.values()) {
+                if (player.x === pos.x && player.y === pos.y && player.isAlive) {
+                    console.log(`✅ Found player ${player.id} at explosion position`);
+                    affectedPlayers.push({ x: pos.x, y: pos.y, playerId: player.id });
+                    foundPlayer = true;
+                    break;
+                }
+            }
+            
+            if (!foundPlayer) {
+                console.log(`❌ No player found at explosion position (${pos.x}, ${pos.y})`);
             }
         });
+
+        console.log('📤 Sending affectedPlayers to server:', affectedPlayers);
         
         // Clear explosion tiles after 0.5 second (keep existing timing)
         setTimeout(() => {
@@ -173,11 +226,11 @@ export class BombermanGame {
                 }
                 
                 // Apply damage
-                const wasAlive = player.takeDamage();
+                //const wasAlive = player.takeDamage();
                 console.log(`💀 Player ${player.id} took damage! Lives remaining: ${player.lives}`);
                 
                 // NEW: Trigger immediate feedback for current player in browser context
-                if (typeof window !== 'undefined' && window.currentPlayerId === player.id) {
+                if (typeof window !== 'undefined' && window.currentPlayerId === player.id && false) {
                     setTimeout(() => {
                         if (window.showPlayerDamageFeedback) {
                             window.showPlayerDamageFeedback(player.id);

@@ -128,6 +128,13 @@
         console.log('Affected players:', affectedPlayers);
         console.log('Current lobbyId:', lobbyId);
         
+
+
+        const playerBomb = bombId.includes(currentPlayerId);
+        if(playerBomb){
+          return;
+        }
+        
         // Ensure affectedPlayers has the correct format
         const formattedAffectedPlayers = affectedPlayers.map(affected => ({
             playerId: affected.playerId || affected.id,
@@ -213,13 +220,14 @@
         console.error('Error parsing lobby info:', e);
       }
     }
-
-    // Load the shared map first, then start the game
-    loadSharedMap().then(() => {
-      // Start the game after map is loaded
-      game.startGame();
-    });
-
+    if(game.gameState !=='playing'){
+      loadSharedMap().then(() => {
+        console.log('✅ New game map loaded successfully');
+        game.startGame();
+        game.gameState = 'playing';
+        updateGame();
+      });
+  }
     connectGameWebSocket();
 
 
@@ -376,6 +384,8 @@ customEvents.addListener(window, 'beforeunload', () => {
 
     // Send player movement using HTTP POST (like the working simple-game)
     async function sendPlayerMoveHTTP(x, y) {
+      const player = game.players.get(currentPlayerId);
+      if(!player.isAlive) return;
       try {
         const response = await fetch('/api/player-move', {
           method: 'POST',
@@ -539,23 +549,24 @@ customEvents.addListener(window, 'beforeunload', () => {
           }
           break;
         case 'bomb_exploded':
+        console.log("ACTIVE");
           // Remove bomb from map when it explodes
           console.log(`💥 Bomb ${data.bombId} exploded at ${data.x}, ${data.y}`);
           gameMap.bombs.delete(data.bombId);
-          
+
           // Flag that visual update is needed
           game.needsVisualUpdate = true;
-          
+
           // Show explosion at bomb center
           gameMap.setTile(data.x, data.y, TILE_TYPES.EXPLOSION);
-          
+
           // Update map tiles for destroyed blocks
           if (data.destroyedBlocks) {
             data.destroyedBlocks.forEach(block => {
               console.log(`Updating destroyed block at (${block.x}, ${block.y})`);
               gameMap.setTile(block.x, block.y, TILE_TYPES.EXPLOSION);
             });
-            
+
             // After 500ms, clear explosions and place spawned powerups (if any)
             setTimeout(() => {
               gameMap.setTile(data.x, data.y, TILE_TYPES.EMPTY);
@@ -582,44 +593,56 @@ customEvents.addListener(window, 'beforeunload', () => {
           const bombOwner = data.bombId.split('_')[1];
           console.log(`💣 Bomb owner: ${bombOwner}, Current player: ${currentPlayerId}`);
 
-          // Handle affected players - SKIP if this is the bomb owner's client
-          if (data.affectedPlayers && bombOwner !== currentPlayerId) {
-            console.log('🔄 Applying damage from SERVER (not bomb owner)');
-            
-            data.affectedPlayers.forEach(affected => {
-              const player = game.players.get(affected.playerId);
-              if (player) {
-                console.log(`Player ${affected.playerId} affected by explosion`);
+          if (data.alivePlayers) {
+            //set all players dead by default
+              game.players.forEach(player => {
+              player.isAlive = false;
+            });
 
-                // Create unique explosion ID
-                const explosionId = `explosion_${data.bombId}`;
-                
-                // Check if already damaged
-                if (!player.lastExplosionId) {
-                  player.lastExplosionId = new Set();
-                }
-                
-                if (player.lastExplosionId.has(explosionId)) {
-                  console.log(`⚠️ Player ${affected.playerId} already damaged by ${explosionId}, SKIPPING`);
-                  return;
-                }
-                
-                // Mark as damaged
-                player.lastExplosionId.add(explosionId);
-                console.log(`✅ Marked player ${affected.playerId} as damaged by ${explosionId}`);
-                
-                // Apply damage
-                player.takeDamage();
-                console.log(`💀 Player ${affected.playerId} took damage! Lives: ${player.lives}`);
-
-                // Show feedback for current player
-                if (affected.playerId === currentPlayerId) {
-                  console.log(`💔 Current player damaged by OTHER player's bomb`);
-                  showPlayerDamageFeedback(affected.playerId);
-                }
+            //set them alive if proven
+            data.alivePlayers.forEach(p => {
+              const gamePlayer = game.players.get(p.id);
+              if (gamePlayer) {
+                gamePlayer.isAlive = p.isAlive;
+                gamePlayer.lives = p.lives; // Sync lives as well
               }
             });
-            
+            updateGame();
+          }
+
+
+          // Handle affected players - ONLY if current player is affected
+          if (data.affectedPlayers) {
+
+            console.log('🔄 Applying damage updates from SERVER');
+            console.table("New Affected: ",data.affectedPlayers);
+            // Check if current player is in the affected players list
+            const currentPlayerAffected = data.affectedPlayers.find(affected => affected.playerId === currentPlayerId);
+
+            if (currentPlayerAffected) {
+              const player = game.players.get(currentPlayerId);
+              if (player) {
+                // Store previous lives to detect changes
+                const previousLives = player.lives;
+
+                // Update player state from server (server is source of truth)
+                player.lives = currentPlayerAffected.lives;
+                player.isAlive = currentPlayerAffected.isAlive;
+
+                console.log(`🩸 Current player took damage! Lives: ${player.lives}, alive: ${player.isAlive}`);
+
+                // Update UI
+                updateLivesCounter();
+                showPlayerDamageFeedback(currentPlayerId);
+
+                // Force immediate UI update
+                if (window.updateGame) {
+                  window.updateGame();
+                }
+              }
+            } else {
+              console.log('✅ Current player not affected by this explosion');
+            }
           } else if (bombOwner === currentPlayerId) {
             console.log(`🚫 SKIPPING server damage - this is bomb owner's client (damage already applied locally)`);
           }
@@ -636,10 +659,14 @@ customEvents.addListener(window, 'beforeunload', () => {
           syncGameState(gameStateWithoutMap);
           break;
         case 'game_start':
+        if (game.gameState === 'playing') return;
           // Game is starting, reload the map to get a fresh random map
           console.log('🎮 Game starting! Reloading map for new game...');
           loadSharedMap().then(() => {
             console.log('✅ New game map loaded successfully');
+            game.startGame();
+            game.gameState = 'playing';
+            updateGame();
           });
           currentLobby= data;
           console.log("Lobby data", currentLobby);
@@ -686,7 +713,6 @@ customEvents.addListener(window, 'beforeunload', () => {
       if (gameState.players) {
         gameState.players.forEach(serverPlayer => {
           let gamePlayer = game.players.get(serverPlayer.id);
-
           if (!gamePlayer && serverPlayer.id !== currentPlayerId) {
             // Create missing player from server data
             console.log(`Creating missing player ${serverPlayer.id} at (${serverPlayer.x}, ${serverPlayer.y})`);
@@ -694,7 +720,7 @@ customEvents.addListener(window, 'beforeunload', () => {
             game.players.set(serverPlayer.id, gamePlayer);
           }
 
-          if (gamePlayer && serverPlayer.id !== currentPlayerId) {
+          if (gamePlayer && serverPlayer.id !== currentPlayerId ) {
             // Only update other players' positions to avoid conflicts
             gamePlayer.x = serverPlayer.x;
             gamePlayer.y = serverPlayer.y;
@@ -752,6 +778,8 @@ customEvents.addListener(window, 'beforeunload', () => {
           'player3': { x: 1, y: 11 },     // Bottom-left
           'player4': { x: 13, y: 11 }     // Bottom-right
         };
+
+        if(!player.isAlive) return;
         
         // First try to get position from avatar
         if (player.avatar && spawnPositions[player.avatar]) {
@@ -948,7 +976,7 @@ customEvents.addListener(window, 'beforeunload', () => {
       showDamageFlash();
 
       // update live counter
-      updateLivesCounter();
+      //updateLivesCounter();
 
         const playerElements = document.querySelectorAll(`.tile-${playerId}`);
         playerElements.forEach(element => {
@@ -981,43 +1009,48 @@ customEvents.addListener(window, 'beforeunload', () => {
     }
 
     // update lives counter in player info
-    function updateLivesCounter() {
-      const currentPlayer = game.players.get(currentPlayerId);
-      const livesCounter = document.querySelector('.lives-counter');
+ function updateLivesCounter() {
+    const currentPlayer = game.players.get(currentPlayerId);
+    const livesCounter = document.querySelector('.lives-counter');
 
-      if (currentPlayer && livesCounter) {
-        const lives = Math.max(0, currentPlayer.lives);
-        const hearts = '❤️'.repeat(lives);
-        const emptyHearts = '🤍'.repeat(Math.max(0, 3 - lives));
-
-        livesCounter.innerHTML = `
-          <span class="heart">${hearts}${emptyHearts}</span>
-          <span>Lives: ${lives}/3</span>
-        `;
-
-        // Add pulse animation
-        livesCounter.classList.add('damage-pulse');
-        setTimeout(() => {
-          livesCounter.classList.remove('damage-pulse');
-        }, 500);
-
-        console.log(`🩸 Lives counter updated: ${lives}/3`);
-      }
-    }
-
-    // Create lives counter element
-    function createLivesCounter() {
-      const currentPlayer = game.players.get(currentPlayerId);
-      const lives = currentPlayer ? Math.max(0, currentPlayer.lives) : 3;
+    if (currentPlayer && livesCounter) {
+      const lives = Math.max(0, currentPlayer.lives);
       const hearts = '❤️'.repeat(lives);
-      const emptyHearts = '🖤'.repeat(Math.max(0, 3 - lives));
-      
-      return createElement("div", { 
-          className: "lives-counter",
-          id: "lives-counter"
+      const emptyHearts = '🤍'.repeat(Math.max(0, 3 - lives));
+
+      livesCounter.innerHTML = `
+      <span class="heart">${hearts}${emptyHearts}</span>
+      <span>Lives: ${lives}/3</span>
+    `;
+
+      livesCounter.setAttribute('data-lives', lives.toString());
+      console.log(`🩸 Lives counter updated: ${lives}/3`);
+
+      // Add pulse animation for visual feedback
+      livesCounter.classList.add('damage-pulse');
+      setTimeout(() => {
+        livesCounter.classList.remove('damage-pulse');
+      }, 500);
+    } else {
+      console.warn('❌ Could not find current player or lives counter element');
+    }
+  }
+    // Create lives counter element
+  function createLivesCounter() {
+      const currentPlayer = game.players.get(currentPlayerId);
+      const lives = currentPlayer && typeof currentPlayer.lives === 'number'
+        ? Math.max(0, currentPlayer.lives)
+        : 3;
+      const hearts = '❤️'.repeat(lives);
+      const emptyHearts = '🤍'.repeat(Math.max(0, 3 - lives));
+
+      return createElement("div", {
+        className: "lives-counter",
+        id: "lives-counter",
+        "data-lives": lives.toString()
       }, [
-          createElement("span", { className: "heart" }, hearts + emptyHearts),
-          createElement("span", {}, ` Lives: ${lives}/3`)
+        createElement("span", { className: "heart" }, hearts + emptyHearts),
+        createElement("span", {}, ` Lives: ${lives}/3`)
       ]);
     }
 
@@ -1040,6 +1073,9 @@ customEvents.addListener(window, 'beforeunload', () => {
       try {
         // Force complete re-render
         render(createGameApp(), document.getElementById("app"));
+
+        //updateLivesCounter();
+
       } catch (error) {
         console.error("❌ ❌ Error updating game display:", error);
       }
@@ -1224,7 +1260,7 @@ customEvents.addListener(window, 'beforeunload', () => {
             displayClass = 'tile-bomb';
             displaySymbol = '';
             console.log(`Setting bomb display - Class: ${displayClass}`);
-          } else if (playerAtPosition) {
+          } else if (playerAtPosition && playerAtPosition.isAlive ) {
             const playerAvatar = getPlayerAvatar(playerAtPosition.id);
             if (playerAvatar) {
               displayClass = `tile-${playerAvatar}`;
@@ -1552,6 +1588,10 @@ customEvents.addListener(window, 'beforeunload', () => {
             }
         }
     };
+ 
+
+      // Call this after players are set up
+     // setTimeout(initializeLivesCounter, 100);
 
     // Make functions globally available for the game classes
     window.showPlayerDamageFeedback = showPlayerDamageFeedback;
