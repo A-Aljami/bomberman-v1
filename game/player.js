@@ -81,11 +81,11 @@ export class Player {
     collectPowerup(type) {
         switch (type) {
             case 'bomb':
-                this.powerups.bombs++;
+                this.powerups.bombs = 2;
                 break;
             case 'flame':
-                // Set flame range to 3 blocks (instead of incrementing)
-                this.powerups.flames = 3;
+                // Set flame range to one more block
+                this.powerups.flames++;
                 console.log(`Player ${this.id} collected flame powerup! Range set to ${this.powerups.flames} blocks`);
                 
                 // Add temporary duration (20 seconds)

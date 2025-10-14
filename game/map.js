@@ -235,15 +235,15 @@ export class GameMap {
             `Player ${playerId} collected bomb powerup! Bombs: ${player.powerups.bombs}`
           );
         } else if (tile === TILE_TYPES.POWERUP_FLAME) {
-          // Set flame range to 3 blocks (instead of incrementing)
-          player.powerups.flames = 3;
+          // Set flame range to one more block
+          player.powerups.flames = 2;
           this.setTile(newX, newY, TILE_TYPES.EMPTY);
 
           // Update the game's Player instance if it exists
           if (window.game && window.game.players) {
             const gamePlayer = window.game.players.get(playerId);
             if (gamePlayer) {
-              gamePlayer.powerups.flames = 3;
+              gamePlayer.powerups.flames = 2;
               console.log(`Flame powerup applied to game player ${playerId}. Range: ${gamePlayer.powerups.flames}`);
               
               // Add temporary duration (20 seconds like other powerups)
